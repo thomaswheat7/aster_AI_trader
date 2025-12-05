@@ -613,13 +613,14 @@ When Haiku flags news for escalation, Sonnet receives enriched context:
 ## Phase 1: Data Layer
 
 ### 1A: Aster DEX Connector
-- [ ] REST client with HMAC SHA256 auth
-- [ ] WebSocket with ping/pong and 24h reconnect
-- [ ] OHLCV fetcher (5m, 1h, 4h, 1d)
-- [ ] Funding rate fetcher
-- [ ] SQLite storage
+- [x] REST client with HMAC SHA256 auth
+- [x] WebSocket with ping/pong and 24h reconnect
+- [x] OHLCV fetcher (5m, 1h, 4h, 1d)
+- [x] Funding rate fetcher
+- [ ] SQLite storage (deferred to Phase 1E)
 
 **Git Commit**: After completing Aster DEX connector and validating REST/WebSocket connectivity
+**Status**: ✅ Complete - All tests passed
 
 ### 1B: CoinAPI Volatility
 - [ ] REST client for CAPIVIX
