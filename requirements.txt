@@ -1,0 +1,47 @@
+# Trading Framework
+freqtrade>=2024.12
+ccxt>=4.3.24
+
+# AI
+anthropic>=0.40.0
+
+# Data Sources
+aiohttp>=3.9.1
+websockets>=12.0
+feedparser>=6.0.11
+fredapi>=0.5.2
+requests>=2.31.0
+
+# Data Processing
+pandas>=2.1.4
+numpy>=1.26.2
+TA-Lib>=0.4.28
+
+# Database
+sqlalchemy>=2.0.25
+aiosqlite>=0.19.0
+
+# Validation & Serialization
+pydantic>=2.5.3
+pydantic-settings>=2.1.0
+
+# Scheduling
+apscheduler>=3.10.4
+
+# Utilities
+python-dotenv>=1.0.0
+python-telegram-bot>=20.7
+structlog>=24.1.0
+
+# Security
+cryptography>=41.0.7
+
+# Testing
+pytest>=7.4.3
+pytest-asyncio>=0.21.1
+pytest-cov>=4.1.0
+responses>=0.24.1
+freezegun>=1.4.0
+
+# Additional required dependencies
+aiofiles>=23.0.0

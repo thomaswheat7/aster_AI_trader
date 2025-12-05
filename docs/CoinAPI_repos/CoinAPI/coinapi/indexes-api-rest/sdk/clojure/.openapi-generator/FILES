@@ -1,0 +1,17 @@
+.gitignore
+.openapi-generator-ignore
+git_push.sh
+project.clj
+src/coin_api_indexes_rest_api/api/indexes.clj
+src/coin_api_indexes_rest_api/api/metadata.clj
+src/coin_api_indexes_rest_api/api/periods.clj
+src/coin_api_indexes_rest_api/core.clj
+src/coin_api_indexes_rest_api/specs/indexes/index_definition_input_data.clj
+src/coin_api_indexes_rest_api/specs/indexes/index_definition_snapshot_entry.clj
+src/coin_api_indexes_rest_api/specs/indexes/index_identifier.clj
+src/coin_api_indexes_rest_api/specs/indexes/index_multi_asset_weight.clj
+src/coin_api_indexes_rest_api/specs/indexes/index_timeseries_item.clj
+src/coin_api_indexes_rest_api/specs/indexes/index_value.clj
+src/coin_api_indexes_rest_api/specs/indexes/index_value_component.clj
+src/coin_api_indexes_rest_api/specs/metadata/exchange.clj
+src/coin_api_indexes_rest_api/specs/metadata/timeseries_period.clj

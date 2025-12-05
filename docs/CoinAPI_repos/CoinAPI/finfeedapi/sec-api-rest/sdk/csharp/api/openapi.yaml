@@ -1,0 +1,1047 @@
+openapi: 3.0.4
+info:
+  contact:
+    email: support@apibricks.io
+    name: API BRICKS LTD
+    url: https://www.coinapi.io
+  license:
+    name: MIT License
+    url: https://github.com/api-bricks/api-bricks-sdk/blob/master/LICENSE
+  title: FinFeedAPI SEC REST API
+  version: v1
+servers:
+- url: https://api.sec.finfeedapi.com
+security:
+- APIKey: []
+- JWT: []
+tags:
+- description: Provides endpoints for extracting and classifying content from SEC
+    filing HTML documents.
+  name: Extractor
+- description: |-
+    Provides endpoints for querying historical SEC filing metadata.
+    Allows users to filter filings based on criteria like CIK, form type, date ranges, etc.
+  name: Filings
+- description: |-
+    Provides endpoints for performing full-text searches on historical SEC filing documents.
+    Allows users to query filings based on various criteria such as form type, date ranges, and text content.
+  name: FullText
+- description: Provides endpoints for converting XBRL data to JSON format from various
+    SEC filing sources.
+  name: XbrlConverter
+- description: |-
+    Provides endpoints for downloading files directly from the SEC EDGAR archive.
+    Allows users to download specific filing documents by accession number and filename.
+  name: Download
+paths:
+  /v1/download:
+    get:
+      description: |-
+        Downloads a specific file from the SEC EDGAR archive using the accession number and filename.
+        The file is streamed directly from the SEC servers to the client.
+
+        ### Accession Number Format
+        Accession numbers must be in the format: 0000000000-00-000000 (10 digits, dash, 2 digits, dash, 6 digits)
+
+        ### File Name Examples
+        - Primary documents: `d123456d10k.htm`, `d789012d8k.htm`
+        - XBRL files: `d123456d10k_htm.xml`, `FilingSummary.xml`
+        - Exhibits: `d123456dexhibit99.htm`, `d123456dex101.htm`
+
+        ### File Types
+        The endpoint supports downloading various file types from SEC filings:
+        - HTML documents (.htm, .html)
+        - XBRL files (.xml, .xsd)
+        - Text files (.txt)
+        - PDF files (.pdf)
+        - Other document formats as submitted to SEC
+
+        :::tip
+        You can find available filenames for a specific filing using the `/v1/filings` endpoint first
+        :::
+
+        :::warning
+        This endpoint streams files directly from the SEC. Large files may take longer to download.
+        :::
+      parameters:
+      - description: "SEC filing accession number in format: 0000000000-00-000000"
+        explode: true
+        in: query
+        name: accession_no
+        required: true
+        schema:
+          pattern: "^\\d{10}-\\d{2}-\\d{6}$"
+          type: string
+        style: form
+      - description: Name of the file to download from the filing
+        explode: true
+        in: query
+        name: file_name
+        required: true
+        schema:
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/octet-stream: {}
+            text/html: {}
+            application/xml: {}
+            text/plain: {}
+            application/pdf: {}
+          description: File downloaded successfully
+        "400":
+          content:
+            application/octet-stream:
+              schema:
+                $ref: '#/components/schemas/Mvc.ValidationProblemDetails'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mvc.ValidationProblemDetails'
+          description: Invalid request parameters
+        "404":
+          content:
+            application/octet-stream:
+              schema:
+                $ref: '#/components/schemas/Mvc.ProblemDetails'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mvc.ProblemDetails'
+          description: Filing or file not found
+        "500":
+          content:
+            application/octet-stream:
+              schema:
+                $ref: '#/components/schemas/Mvc.ProblemDetails'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mvc.ProblemDetails'
+          description: Server error
+      summary: Download file from SEC EDGAR archive
+      tags:
+      - File Download
+  /v1/extractor:
+    get:
+      description: |-
+        Retrieves filing content from the EDGAR database and intelligently classifies it according to form type and item categories.
+
+        ### Supported Form Types
+
+        Form Type | Description
+        ----------|------------
+        8-K      | Current report filing
+        10-K     | Annual report filing
+        10-Q     | Quarterly report filing
+
+        ### Content Classification
+        - 8-K forms: Content classified by item numbers (e.g., 1.01, 2.01)
+        - 10-K/10-Q forms: Items categorized by their respective part and item structure
+
+        :::note
+        Both HTML and plain text documents are supported for content extraction.
+        :::
+      parameters:
+      - description: The SEC filing accession number used to retrieve the filing from
+          EDGAR database.
+        explode: true
+        in: query
+        name: accession_number
+        required: true
+        schema:
+          type: string
+        style: form
+      - description: "Result type (text or html, default: text)"
+        explode: true
+        in: query
+        name: type
+        required: false
+        schema:
+          $ref: '#/components/schemas/DTO.ExtractorType'
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                Example Filing Extract:
+                  value:
+                    accession_number: 0001140361-21-012345
+                    form_type: 10-K
+                    items:
+                    - item_number: Item 1
+                      item_title: Business
+                      content: Description of business operations...
+                    - item_number: Item 1A
+                      item_title: Risk Factors
+                      content: Discussion of potential risks and uncertainties...
+                    - item_number: Item 2
+                      item_title: Properties
+                      content: Description of company properties and facilities...
+              schema:
+                additionalProperties: {}
+                type: object
+          description: Successful extraction
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mvc.ValidationProblemDetails'
+          description: Invalid request
+        "404":
+          description: Filing not found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mvc.ProblemDetails'
+          description: Server error
+      summary: Extract and classify SEC filing content
+      tags:
+      - Content Extraction
+  /v1/extractor/item:
+    get:
+      description: |-
+        Retrieves filing content from the EDGAR database and returns only the text content of the specified item number.
+
+        ### Item Number Format
+
+        Form Type | Item Format Examples
+        -----------|-------------------
+        8-K       | 1.01, 2.01, 7.01
+        10-K      | 1, 2, 3
+        10-K/10-Q | PartI 1, PartII 2
+
+        :::tip
+        For best results, ensure the item number matches exactly with the filing's structure.
+        :::
+      parameters:
+      - description: The SEC filing accession number used to retrieve the filing from
+          EDGAR database.
+        explode: true
+        in: query
+        name: accession_number
+        required: true
+        schema:
+          type: string
+        style: form
+      - description: "The specific item number to extract (e.g., \"1.01\", \"2.01\"\
+          , \"7.01\")."
+        explode: true
+        in: query
+        name: item_number
+        required: true
+        schema:
+          type: string
+        style: form
+      - description: "Result type (text or html, default: text)"
+        explode: true
+        in: query
+        name: type
+        required: false
+        schema:
+          $ref: '#/components/schemas/DTO.ExtractorType'
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: string
+          description: Successful extraction
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mvc.ValidationProblemDetails'
+          description: Invalid request
+        "404":
+          description: Filing or item not found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mvc.ProblemDetails'
+          description: Server error
+      summary: Extract specific item content from SEC filing
+      tags:
+      - Content Extraction
+  /v1/filings:
+    get:
+      description: |-
+        Retrieves metadata for SEC filings based on various filter criteria with pagination and sorting support.
+
+        ### Available Sort Fields
+
+        Field Name | Description
+        -----------|-------------
+        AccessionNumber | SEC filing accession number
+        FilingDate | Date when filing was submitted
+        AcceptanceDateTime | Date and time of filing acceptance
+        ReportDate | Date of the report
+        Size | Size of the filing document
+
+        ### Date Format
+        All dates must be provided in YYYY-MM-DD format
+
+        ### Form Types
+        Form types can be provided as comma-separated values, e.g.: "10-K,8-K,10-Q"
+
+        :::tip
+        For optimal performance, use date ranges and form types to narrow down your search
+        :::
+      parameters:
+      - description: Filter by Central Index Key (CIK)
+        explode: true
+        in: query
+        name: cik
+        required: false
+        schema:
+          format: int64
+          type: integer
+        style: form
+      - description: Filter by stock ticker symbol
+        explode: true
+        in: query
+        name: ticker
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: "Filter by form type(s) (e.g., \"10-K\", \"8-K\"). Multiple values\
+          \ can be comma-separated"
+        explode: true
+        in: query
+        name: form_type
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: "Filter by filling date start (inclusive), format YYYY-MM-DD"
+        explode: true
+        in: query
+        name: filling_date_start
+        required: false
+        schema:
+          pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+          type: string
+        style: form
+      - description: "Filter by filling date end (inclusive), format YYYY-MM-DD"
+        explode: true
+        in: query
+        name: filling_date_end
+        required: false
+        schema:
+          pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+          type: string
+        style: form
+      - description: "Filter by report date start (inclusive), format YYYY-MM-DD"
+        explode: true
+        in: query
+        name: report_date_start
+        required: false
+        schema:
+          pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+          type: string
+        style: form
+      - description: "Filter by report date end (inclusive), format YYYY-MM-DD"
+        explode: true
+        in: query
+        name: report_date_end
+        required: false
+        schema:
+          pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+          type: string
+        style: form
+      - description: Filter filings where the 'Items' field contains the specified
+          text
+        explode: true
+        in: query
+        name: items_contain
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: "Number of results per page (default: 50, max: 200)"
+        explode: true
+        in: query
+        name: page_size
+        required: false
+        schema:
+          format: int32
+          maximum: 200
+          minimum: 1
+          type: integer
+        style: form
+      - description: "Page number to retrieve (default: 1)"
+        explode: true
+        in: query
+        name: page_number
+        required: false
+        schema:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+        style: form
+      - description: "Field to sort results by (default: AccessionNumber)"
+        explode: true
+        in: query
+        name: sort_by
+        required: false
+        schema:
+          $ref: '#/components/schemas/DTO.FilingSortBy'
+        style: form
+      - description: "Sort order (asc or desc, default: desc)"
+        explode: true
+        in: query
+        name: sort_order
+        required: false
+        schema:
+          default: desc
+          pattern: ^(asc|desc)$
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                Example Filing Metadata:
+                  value:
+                    cik: 1234567890
+                    accession_number: 0001140361-21-012345
+                    filing_date: 2021-03-15
+                    report_date: 2020-12-31
+                    acceptance_date_time: 2021-03-15T16:30:00.0000000Z
+                    act: "34"
+                    form: 10-K
+                    file_number: 001-12345
+                    film_number: "21654321"
+                    items: "1,1A,2"
+                    core_type: 10-K
+                    size: 15000000
+                    is_xbrl: true
+                    is_inline_xbrl: true
+                    primary_document: form10k.htm
+                    primary_doc_description: Form 10-K Annual Report
+                    source_file: edgar/data/1234567890/0001140361-21-012345.txt
+              schema:
+                items:
+                  $ref: '#/components/schemas/DTO.FilingMetadataDto'
+                type: array
+          description: Successful operation
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mvc.ValidationProblemDetails'
+          description: Invalid request
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mvc.ProblemDetails'
+          description: Server error
+      summary: Query SEC filing metadata
+      tags:
+      - Filing Metadata
+  /v1/full-text:
+    get:
+      description: |-
+        Search across SEC filing documents with advanced filtering and sorting capabilities.
+
+        ### Available Sort Fields
+
+        Field Name | Description
+        -----------|-------------
+        AccessionNumber | SEC filing accession number
+        FormType | Type of the filing document
+        FilingDate | Date when filing was submitted
+        CompanyName | Name of the company
+        CIK | Central Index Key
+        DocumentFilename | Name of the filing document
+        DocumentDescription | Description of the document
+
+        ### Search Options
+
+        Option | Description
+        --------|-------------
+        text_contains | Keywords that must appear in the document
+        text_not_contain | Keywords that must not appear in the document
+
+        ### Date Format
+        All dates must be provided in YYYY-MM-DD format
+
+        :::tip
+        Use text_contains and text_not_contain with multiple keywords separated by commas for more precise searches
+        :::
+
+        :::note
+        The search is case-insensitive and supports partial word matches
+        :::
+      parameters:
+      - description: "Filter by form type (e.g., \"10-K\", \"8-K\"). Multiple values\
+          \ can be comma-separated"
+        explode: true
+        in: query
+        name: form_type
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: "Filter by filling date start (inclusive), format YYYY-MM-DD"
+        explode: true
+        in: query
+        name: filling_date_start
+        required: false
+        schema:
+          pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+          type: string
+        style: form
+      - description: "Filter by filling date end (inclusive), format YYYY-MM-DD"
+        explode: true
+        in: query
+        name: filling_date_end
+        required: false
+        schema:
+          pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+          type: string
+        style: form
+      - description: Keywords that the text must contain. Multiple values can be comma-separated
+        explode: true
+        in: query
+        name: text_contains
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: Keywords that the text must not contain. Multiple values can
+          be comma-separated
+        explode: true
+        in: query
+        name: text_not_contain
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: "Number of results per page (default: 100)"
+        explode: true
+        in: query
+        name: page_size
+        required: false
+        schema:
+          format: int32
+          type: integer
+        style: form
+      - description: "Page number to retrieve (default: 1)"
+        explode: true
+        in: query
+        name: page_number
+        required: false
+        schema:
+          format: int32
+          type: integer
+        style: form
+      - description: "Field to sort by (default: AccessionNumber)"
+        explode: true
+        in: query
+        name: sort_by
+        required: false
+        schema:
+          default: AccessionNumber
+          pattern: ^(AccessionNumber|FormType|FilingDate|CompanyName|CIK|DocumentFilename|DocumentDescription)$
+          type: string
+        style: form
+      - description: Sort order (asc or desc). Defaults to asc
+        explode: true
+        in: query
+        name: sort_order
+        required: false
+        schema:
+          default: asc
+          pattern: ^(asc|desc)$
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                Example SEC Filing Result:
+                  value:
+                    accession_number: 0001140361-21-012345
+                    form_type: 10-K
+                    filing_date: 2021-03-15
+                    company_name: Example Corporation
+                    cik: 1234567890
+                    document_filename: form10k.htm
+                    document_description: Form 10-K Annual Report
+                    source_file: edgar/data/1234567890/0001140361-21-012345.txt
+              schema:
+                items:
+                  $ref: '#/components/schemas/DTO.SecFilingResultDto'
+                type: array
+          description: Successful operation
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mvc.ValidationProblemDetails'
+          description: Invalid request
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mvc.ProblemDetails'
+          description: Server error
+      summary: Full-text search of SEC filing documents
+      tags:
+      - Full Text Search
+  /v1/xbrl-converter:
+    get:
+      description: |-
+        Converts XBRL data to JSON format using one of three possible input methods.
+
+        ### Input Methods
+
+        1. HTML URL (htm-url)
+           - URL of the filing ending with .htm or .html
+           - Both filing URLs and index page URLs are accepted
+           - Example: https://www.sec.gov/Archives/edgar/data/1318605/000156459021004599/tsla-10k_20201231.htm
+
+        2. XBRL URL (xbrl-url)
+           - URL of the XBRL file ending with .xml
+           - Can be found in the dataFiles array from Query API
+           - Example: https://www.sec.gov/Archives/edgar/data/1318605/000156459021004599/tsla-10k_20201231_htm.xml
+
+        3. Accession Number (accession-no)
+           - The SEC filing accession number
+           - Example: 0001564590-21-004599
+
+        :::note
+        Only one of the three parameters should be provided. If multiple parameters are provided, the priority order is:
+        1. htm-url
+        2. xbrl-url
+        3. accession-no
+        :::
+
+        ### Supported Filing Types
+
+        - Annual Reports (10-K)
+        - Quarterly Reports (10-Q)
+        - Current Reports (8-K)
+        - Registration Statements (S-1, S-3)
+        - Foreign Private Issuer Reports (20-F, 40-F)
+
+        ### Response Format
+
+        The API returns a JSON object containing:
+        - Financial statements (Income Statement, Balance Sheet, Cash Flow Statement)
+        - Accounting policies and footnotes
+        - Company information
+        - Filing metadata
+
+        ### Example Response
+        ```json
+        {
+          "StatementsOfIncome": {
+            "RevenueFromContractWithCustomerExcludingAssessedTax": [
+              {
+                "decimals": "-6",
+                "unitRef": "U_USD",
+                "period": {
+                  "startDate": "2023-07-01",
+                  "endDate": "2024-06-30"
+                },
+                "value": "245122000000"
+              }
+            ]
+          }
+        }
+        ```
+      parameters:
+      - description: URL of the filing ending with .htm or .html
+        explode: true
+        in: query
+        name: htm-url
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: URL of the XBRL file ending with .xml
+        explode: true
+        in: query
+        name: xbrl-url
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: SEC filing accession number
+        explode: true
+        in: query
+        name: accession-no
+        required: false
+        schema:
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                Example XBRL Filing Extract:
+                  value:
+                    CoverPage:
+                      DocumentType: 10-K
+                      DocumentAnnualReport: "true"
+                      DocumentPeriodEndDate: 2020-09-26
+                      DocumentTransitionReport: "false"
+                      EntityFileNumber: 001-36743
+                      EntityRegistrantName: Apple Inc.
+                      EntityIncorporationStateCountryCode: CA
+                      EntityTaxIdentificationNumber: 94-2404110
+                      EntityAddressAddressLine1: One Apple Park Way
+                      EntityAddressCityOrTown: Cupertino
+                      EntityAddressStateOrProvince: CA
+                      EntityAddressPostalZipCode: "95014"
+                      CityAreaCode: "408"
+                      LocalPhoneNumber: 996-1010
+                      Security12bTitle:
+                      - period:
+                          startDate: 2019-09-29
+                          endDate: 2020-09-26
+                        segment:
+                          dimension: us-gaap:StatementClassOfStockAxis
+                          value: us-gaap:CommonStockMember
+                        value: "Common Stock, $0.00001 par value per share"
+                      TradingSymbol:
+                        period:
+                          startDate: 2019-09-29
+                          endDate: 2020-09-26
+                        segment:
+                          dimension: us-gaap:StatementClassOfStockAxis
+                          value: us-gaap:CommonStockMember
+                        value: AAPL
+                      NoTradingSymbolFlag:
+                      - period:
+                          startDate: 2019-09-29
+                          endDate: 2020-09-26
+                        segment:
+                          dimension: us-gaap:StatementClassOfStockAxis
+                          value: aapl:A1.000NotesDue2022Member
+                        value: "true"
+                      SecurityExchangeName:
+                      - period:
+                          startDate: 2019-09-29
+                          endDate: 2020-09-26
+                        segment:
+                          dimension: us-gaap:StatementClassOfStockAxis
+                          value: us-gaap:CommonStockMember
+                        value: NASDAQ
+                      EntityWellKnownSeasonedIssuer: "Yes"
+                      EntityVoluntaryFilers: "No"
+                      EntityCurrentReportingStatus: "Yes"
+                      EntityInteractiveDataCurrent: "Yes"
+                      EntityFilerCategory: Large Accelerated Filer
+                      EntitySmallBusiness: "false"
+                      EntityEmergingGrowthCompany: "false"
+                      IcfrAuditorAttestationFlag: "true"
+                      EntityShellCompany: "false"
+                      EntityPublicFloat:
+                        decimals: "-6"
+                        unitRef: usd
+                        period:
+                          instant: 2020-03-27
+                        value: "1070633000000"
+                      EntityCommonStockSharesOutstanding:
+                        decimals: "-3"
+                        unitRef: shares
+                        period:
+                          instant: 2020-10-16
+                        value: "17001802000"
+                      AmendmentFlag: "false"
+                      DocumentFiscalYearFocus: "2020"
+                      DocumentFiscalPeriodFocus: FY
+                      EntityCentralIndexKey: "0000320193"
+                      CurrentFiscalYearEndDate: --09-26
+                    StatementsOfIncome:
+                      RevenueFromContractWithCustomerExcludingAssessedTax:
+                      - decimals: "-6"
+                        unitRef: usd
+                        period:
+                          startDate: 2019-09-29
+                          endDate: 2020-09-26
+                        segment:
+                          dimension: srt:ProductOrServiceAxis
+                          value: us-gaap:ProductMember
+                        value: "220747000000"
+                      CostOfGoodsAndServicesSold: []
+                      GrossProfit: []
+                      ResearchAndDevelopmentExpense: []
+                      SellingGeneralAndAdministrativeExpense: []
+                      OperatingExpenses: []
+                      OperatingIncomeLoss: []
+                      NonoperatingIncomeExpense: []
+                      IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest: []
+                      IncomeTaxExpenseBenefit: []
+                      NetIncomeLoss: []
+                      EarningsPerShareBasic: []
+                      EarningsPerShareDiluted: []
+                      WeightedAverageNumberOfSharesOutstandingBasic: []
+                      WeightedAverageNumberOfDilutedSharesOutstanding: []
+                    StatementsOfComprehensiveIncome:
+                      NetIncomeLoss: []
+                      OtherComprehensiveIncomeLossForeignCurrencyTransactionAndTranslationAdjustmentNetOfTax: []
+                      OtherComprehensiveIncomeLossDerivativeInstrumentGainLossbeforeReclassificationafterTax:
+                        decimals: "-6"
+                        unitRef: usd
+                        period:
+                          startDate: 2019-09-29
+                          endDate: 2020-09-26
+                        value: "79000000"
+                    BalanceSheets: {}
+                    BalanceSheetsParenthetical: {}
+                    StatementsOfShareholdersEquity: {}
+                    StatementsOfCashFlows: {}
+                    SummaryofSignificantAccountingPolicies: {}
+                    SummaryofSignificantAccountingPoliciesPolicies: {}
+                    SummaryofSignificantAccountingPoliciesTables: {}
+                    SummaryofSignificantAccountingPoliciesAdditionalInformationDetails: {}
+                    SummaryofSignificantAccountingPoliciesComputationofBasicandDilutedEarningsPerShareDetails: {}
+                    RevenueRecognition: {}
+                    RevenueRecognitionTables: {}
+                    RevenueRecognitionAdditionalInformationDetails: {}
+                    RevenueRecognitionDeferredRevenueExpectedTimingofRealizationDetails: {}
+                    RevenueRecognitionNetSalesDisaggregatedbySignificantProductsandServicesDetails: {}
+                    FinancialInstruments: {}
+                    FinancialInstrumentsTables: {}
+                    FinancialInstrumentsCashCashEquivalentsandMarketableSecuritiesDetails: {}
+              schema:
+                additionalProperties: {}
+                type: object
+          description: Successful conversion
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mvc.ValidationProblemDetails'
+          description: Invalid request - check parameter format
+        "404":
+          description: Filing or XBRL data not found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mvc.ProblemDetails'
+          description: Server error
+      summary: Convert XBRL data to JSON format
+      tags:
+      - XBRL Conversion
+components:
+  schemas:
+    DTO.ExtractorType:
+      enum:
+      - text
+      - html
+      type: string
+    DTO.FilingMetadataDto:
+      additionalProperties: false
+      description: |-
+        Represents the response for a single SEC filing metadata record.
+        Maps fields from the edgar_submissions table.
+      example:
+        film_number: film_number
+        cik: 0
+        filing_date: 2000-01-23
+        acceptance_date_time: 2000-01-23T04:56:07.000+00:00
+        is_xbrl: true
+        source_file: source_file
+        accession_number: accession_number
+        file_number: file_number
+        core_type: core_type
+        act: act
+        form: form
+        size: 6
+        is_inline_xbrl: true
+        primary_doc_description: primary_doc_description
+        items: items
+        report_date: 2000-01-23
+        primary_document: primary_document
+      properties:
+        cik:
+          format: int64
+          type: integer
+        accession_number:
+          nullable: true
+          type: string
+        filing_date:
+          format: date
+          type: string
+        report_date:
+          format: date
+          nullable: true
+          type: string
+        acceptance_date_time:
+          format: date-time
+          nullable: true
+          type: string
+        act:
+          nullable: true
+          type: string
+        form:
+          nullable: true
+          type: string
+        file_number:
+          nullable: true
+          type: string
+        film_number:
+          nullable: true
+          type: string
+        items:
+          nullable: true
+          type: string
+        core_type:
+          nullable: true
+          type: string
+        size:
+          format: int32
+          nullable: true
+          type: integer
+        is_xbrl:
+          nullable: true
+          type: boolean
+        is_inline_xbrl:
+          nullable: true
+          type: boolean
+        primary_document:
+          nullable: true
+          type: string
+        primary_doc_description:
+          nullable: true
+          type: string
+        source_file:
+          nullable: true
+          type: string
+      type: object
+    DTO.FilingSortBy:
+      description: Defines sorting options for the filing query.
+      enum:
+      - AccessionNumber
+      - FilingDate
+      - ReportDate
+      - AcceptanceDateTime
+      - Size
+      type: string
+    DTO.SecFilingResultDto:
+      additionalProperties: false
+      example:
+        accession_number: accession_number
+        cik: 0
+        document_description: document_description
+        filing_date: 2000-01-23
+        company_name: company_name
+        form_type: form_type
+        document_filename: document_filename
+        source_file: source_file
+      properties:
+        accession_number:
+          nullable: true
+          type: string
+        form_type:
+          nullable: true
+          type: string
+        filing_date:
+          format: date
+          type: string
+        company_name:
+          nullable: true
+          type: string
+        cik:
+          format: int64
+          type: integer
+        document_filename:
+          nullable: true
+          type: string
+        document_description:
+          nullable: true
+          type: string
+        source_file:
+          nullable: true
+          type: string
+      type: object
+    Mvc.ProblemDetails:
+      additionalProperties: {}
+      example:
+        instance: instance
+        detail: detail
+        type: type
+        title: title
+        status: 6
+      properties:
+        type:
+          nullable: true
+          type: string
+        title:
+          nullable: true
+          type: string
+        status:
+          format: int32
+          nullable: true
+          type: integer
+        detail:
+          nullable: true
+          type: string
+        instance:
+          nullable: true
+          type: string
+      type: object
+    Mvc.ValidationProblemDetails:
+      additionalProperties: {}
+      example:
+        instance: instance
+        detail: detail
+        type: type
+        title: title
+        errors:
+          key:
+          - errors
+          - errors
+        status: 0
+      properties:
+        type:
+          nullable: true
+          type: string
+        title:
+          nullable: true
+          type: string
+        status:
+          format: int32
+          nullable: true
+          type: integer
+        detail:
+          nullable: true
+          type: string
+        instance:
+          nullable: true
+          type: string
+        errors:
+          additionalProperties:
+            items:
+              type: string
+            type: array
+          nullable: true
+          type: object
+      type: object
+  securitySchemes:
+    APIKey:
+      description: API Key is required to access the endpoints
+      in: header
+      name: Authorization
+      type: apiKey
+    JWT:
+      bearerFormat: JWT
+      description: "JWT Authorization header using the Bearer scheme. Example: \"\
+        Bearer {token}\""
+      scheme: bearer
+      type: http
+

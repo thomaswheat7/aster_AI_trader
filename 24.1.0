@@ -1,0 +1,5 @@
+Collecting structlog
+  Downloading structlog-25.5.0-py3-none-any.whl.metadata (9.5 kB)
+Downloading structlog-25.5.0-py3-none-any.whl (72 kB)
+Installing collected packages: structlog
+Successfully installed structlog-25.5.0

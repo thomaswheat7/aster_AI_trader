@@ -1,0 +1,29 @@
+version: '3.8'
+
+services:
+  trading-bot:
+    build: .
+    container_name: crypto_trading_bot
+    env_file:
+      - .env
+    volumes:
+      - ./state:/app/state
+      - ./data:/app/data
+      - ./logs:/app/logs
+    restart: unless-stopped
+    networks:
+      - trading-network
+
+  # Optional: Watchtower for automatic updates
+  watchtower:
+    image: containrrr/watchtower
+    container_name: watchtower
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    command: --interval 3600
+    networks:
+      - trading-network
+
+networks:
+  trading-network:
+    driver: bridge

@@ -1,0 +1,12 @@
+.gitignore
+.openapi-generator-ignore
+README.md
+elm.json
+src/Api.elm
+src/Api/Data.elm
+src/Api/Request/ContentExtraction.elm
+src/Api/Request/FileDownload.elm
+src/Api/Request/FilingMetadata.elm
+src/Api/Request/FullTextSearch.elm
+src/Api/Request/XBRLConversion.elm
+src/Api/Time.elm

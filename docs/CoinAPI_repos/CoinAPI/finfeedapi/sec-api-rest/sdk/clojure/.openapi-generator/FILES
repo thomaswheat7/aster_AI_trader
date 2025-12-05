@@ -1,0 +1,16 @@
+.gitignore
+.openapi-generator-ignore
+git_push.sh
+project.clj
+src/fin_feed_api_sec_rest_api/api/content_extraction.clj
+src/fin_feed_api_sec_rest_api/api/file_download.clj
+src/fin_feed_api_sec_rest_api/api/filing_metadata.clj
+src/fin_feed_api_sec_rest_api/api/full_text_search.clj
+src/fin_feed_api_sec_rest_api/api/xbrl_conversion.clj
+src/fin_feed_api_sec_rest_api/core.clj
+src/fin_feed_api_sec_rest_api/specs/dto/extractor_type.clj
+src/fin_feed_api_sec_rest_api/specs/dto/filing_metadata_dto.clj
+src/fin_feed_api_sec_rest_api/specs/dto/filing_sort_by.clj
+src/fin_feed_api_sec_rest_api/specs/dto/sec_filing_result_dto.clj
+src/fin_feed_api_sec_rest_api/specs/mvc/problem_details.clj
+src/fin_feed_api_sec_rest_api/specs/mvc/validation_problem_details.clj

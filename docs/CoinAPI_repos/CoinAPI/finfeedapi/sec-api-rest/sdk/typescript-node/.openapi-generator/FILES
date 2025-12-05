@@ -1,0 +1,17 @@
+.gitignore
+.openapi-generator-ignore
+api.ts
+api/apis.ts
+api/contentExtractionApi.ts
+api/fileDownloadApi.ts
+api/filingMetadataApi.ts
+api/fullTextSearchApi.ts
+api/xBRLConversionApi.ts
+git_push.sh
+model/dTOExtractorType.ts
+model/dTOFilingMetadataDto.ts
+model/dTOFilingSortBy.ts
+model/dTOSecFilingResultDto.ts
+model/models.ts
+model/mvcProblemDetails.ts
+model/mvcValidationProblemDetails.ts

@@ -1,0 +1,48 @@
+A BREAKING/HIGH urgency news event has been flagged by the Scout AI.
+
+NEWS ITEM:
+Headline: {headline}
+Source: {source}
+Published: {published_at}
+
+Haiku Classification:
+- Sentiment: {sentiment}
+- Relevance: {relevance}
+- Urgency: {urgency}
+- Escalation Reason: {escalation_reason}
+
+CURRENT MARKET STATE:
+{market_summary}
+
+CURRENT REGIME:
+Direction: {direction_regime}
+Volatility: {volatility_regime}
+Confidence: {current_confidence}
+
+RECENT NEWS CONTEXT (last 2 hours):
+{recent_news}
+
+TASK:
+Analyze the news impact and recommend immediate action.
+
+Respond with JSON only:
+{{
+  "impact_assessment": <int 1-10>,
+  "regime_adjustment_needed": true | false,
+  "confidence_adjustment": <float -0.5 to 0.5>,
+  "recommended_action": "REDUCE_EXPOSURE" | "HALT_TRADING" | "MONITOR" | "NO_ACTION",
+  "escalate_to_opus": true | false,
+  "analysis": "<2-3 sentence impact analysis>"
+}}
+
+IMPACT SCALE:
+1-3: Minor news, no action needed
+4-6: Moderate impact, adjust confidence slightly
+7-8: Significant impact, consider reducing exposure
+9-10: Major market-moving event, escalate to Opus
+
+ESCALATE TO OPUS IF:
+- Impact assessment ≥ 8
+- Regime change needed (direction or volatility)
+- Multiple related news events forming pattern
+- News conflicts with current regime thesis

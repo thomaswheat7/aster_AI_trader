@@ -1,0 +1,17 @@
+.openapi-generator-ignore
+Dockerfile
+README.md
+_client.sh
+client.sh
+client.sh.bash-completion
+docs/ContentExtractionApi.md
+docs/DTOExtractorType.md
+docs/DTOFilingMetadataDto.md
+docs/DTOFilingSortBy.md
+docs/DTOSecFilingResultDto.md
+docs/FileDownloadApi.md
+docs/FilingMetadataApi.md
+docs/FullTextSearchApi.md
+docs/MvcProblemDetails.md
+docs/MvcValidationProblemDetails.md
+docs/XBRLConversionApi.md

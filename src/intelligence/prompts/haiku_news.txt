@@ -1,0 +1,34 @@
+Analyze this crypto news headline for trading relevance.
+
+HEADLINE: {headline}
+SUMMARY: {summary}
+SOURCE: {source}
+PUBLISHED: {published_at}
+
+Respond with JSON only (no markdown, no code blocks, no explanation):
+{{
+  "sentiment": <float -1.0 to 1.0>,
+  "relevance": <float 0.0 to 1.0>,
+  "urgency": "LOW" | "MEDIUM" | "HIGH" | "BREAKING",
+  "assets": ["BTC", "ETH", ...],
+  "escalate": true | false,
+  "escalation_reason": "<why this needs deeper analysis>" | null,
+  "one_line_summary": "<10 words maximum>"
+}}
+
+ESCALATION TRIGGERS (set escalate=true):
+- Regulatory action (SEC, CFTC, DOJ, international regulators)
+- Exchange hack, insolvency, withdrawal suspension
+- Major institutional entry/exit (ETF approval/denial, corporate treasury moves)
+- Protocol exploit, vulnerability, or major bug
+- Unexpected macro event with direct crypto impact
+- Market-moving whale activity confirmed
+- Stablecoin depeg or major DeFi protocol failure
+- Any headline suggesting >5% price impact potential
+
+GUIDELINES:
+- Be conservative with BREAKING - reserve for genuinely urgent news only
+- Most news should be LOW or MEDIUM urgency
+- Negative sentiment does NOT always mean escalate - only if market-moving
+- Positive news can also escalate if it's a major catalyst
+- Consider the SOURCE credibility when assessing urgency
