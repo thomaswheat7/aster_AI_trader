@@ -1,12 +1,27 @@
-# Environment
+# ===================================
+# Crypto Trading Bot - .gitignore
+# ===================================
+
+# CRITICAL: API Keys and Secrets
+# ===================================
 .env
-*.env.local
+.env.local
+.env.*.local
+config/secrets.json
+**/api_keys.txt
+**/credentials.json
 
 # Python
+# ===================================
+# Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
 *$py.class
+
+# C extensions
 *.so
+
+# Distribution / packaging
 .Python
 build/
 develop-eggs/
@@ -20,49 +35,184 @@ parts/
 sdist/
 var/
 wheels/
+pip-wheel-metadata/
+share/python-wheels/
 *.egg-info/
 .installed.cfg
 *.egg
+MANIFEST
+
+# PyInstaller
+*.manifest
+*.spec
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
 
 # Virtual Environment
+# ===================================
 venv/
-ENV/
 env/
+ENV/
+env.bak/
+venv.bak/
+.venv/
 
-# IDEs
+# Database Files
+# ===================================
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+data/databases/*.db
+data/*.db
+
+# State Files (runtime generated)
+# ===================================
+state/*.json
+state/*.log
+regime.json
+daily_activity.json
+oracle_memory.json
+
+# Logs
+# ===================================
+logs/
+*.log
+log/
+*.log.*
+logs/**/*.log
+logs/**/*.jsonl
+
+# Data Files (generated/downloaded)
+# ===================================
+data/raw/
+data/processed/
+data/cache/
+data/market_data/
+data/backtest_results/
+*.csv
+*.parquet
+*.feather
+
+# IDE / Editor
+# ===================================
+# VSCode
 .vscode/
+.code-workspace
+
+# PyCharm
 .idea/
+*.iml
+*.iws
+.idea_modules/
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# Vim
 *.swp
 *.swo
 *~
 
-# Databases
-*.db
-*.db-journal
-*.db-wal
-*.db-shm
+# Jupyter Notebook
+.ipynb_checkpoints/
+*.ipynb
 
-# State Files
-state/*.json
-!state/.gitkeep
-
-# Logs
-logs/*.log
-logs/archive/*.jsonl
-!logs/.gitkeep
-!logs/archive/.gitkeep
-
-# Data
-data/*.db
-data/*.csv
-!data/.gitkeep
-
-# Testing
-.pytest_cache/
-.coverage
-htmlcov/
-.tox/
-
-# OS
-.DS_Store
+# OS Files
+# ===================================
+# Windows
 Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Linux
+*~
+
+# Temporary Files
+# ===================================
+*.tmp
+*.temp
+*.bak
+*.backup
+*.old
+tmp/
+temp/
+
+# Freqtrade Specific
+# ===================================
+user_data/backtest_results/
+user_data/hyperopt_results/
+user_data/plot/
+user_data/logs/
+user_data/strategies/__pycache__/
+
+# Docker
+# ===================================
+docker-compose.override.yml
+.dockerignore
+
+# Package managers
+# ===================================
+# pip
+pip-log.txt
+pip-delete-this-directory.txt
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Pyre type checker
+.pyre/
+
+# pytype static type analyzer
+.pytype/
+
+# Cython debug symbols
+cython_debug/
+
+# Project Specific
+# ===================================
+# Request logs from exchanges (may contain sensitive data)
+request-logs.csv
+**/request-logs*.csv
+
+# Downloaded documentation (large files)
+# Keep structure but ignore content if needed
+# docs/CoinAPI_repos/  # Uncomment if you don't want to track this
+
+# Test outputs
+test_output/
+test_results/
+*.test.log
+
+# Archive/backup folders
+archive/
+backups/
+
+# Any private notes
+PRIVATE_NOTES.md
+TODO_PRIVATE.md
+scratch.txt
+notes.txt

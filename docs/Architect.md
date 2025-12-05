@@ -599,12 +599,16 @@ When Haiku flags news for escalation, Sonnet receives enriched context:
 # SECTION 5: PHASED BUILD PLAN
 
 ## Phase 0: Project Foundation
-- [ ] Create project structure
-- [ ] Set up Python 3.11+ environment
-- [ ] Install dependencies (freqtrade, anthropic, aiohttp, pydantic, fredapi, feedparser)
-- [ ] Create `.env.template`
-- [ ] Set up SQLite databases
-- [ ] Verify API documentation access
+- [x] Create project structure
+- [x] Set up Python 3.11+ environment
+- [x] Install dependencies (freqtrade, anthropic, aiohttp, pydantic, fredapi, feedparser)
+- [x] Create `.env.template`
+- [x] Set up SQLite databases
+- [x] Verify API documentation access
+- [x] Initialize Git repository
+- [x] All APIs verified working
+
+**Git Commit**: After Phase 0 completion and API verification success
 
 ## Phase 1: Data Layer
 
@@ -615,16 +619,22 @@ When Haiku flags news for escalation, Sonnet receives enriched context:
 - [ ] Funding rate fetcher
 - [ ] SQLite storage
 
+**Git Commit**: After completing Aster DEX connector and validating REST/WebSocket connectivity
+
 ### 1B: CoinAPI Volatility
 - [ ] REST client for CAPIVIX
 - [ ] WebSocket subscription
 - [ ] Caching with staleness
+
+**Git Commit**: After CAPIVIX integration validated
 
 ### 1C: FRED Economic Calendar
 - [ ] fredapi integration
 - [ ] Release calendar fetcher
 - [ ] High-impact release tracking
 - [ ] "Time until next release" calculator
+
+**Git Commit**: After FRED calendar successfully fetching releases
 
 ### 1D: RSS News Integration
 - [ ] RSS fetcher with feedparser
@@ -635,6 +645,8 @@ When Haiku flags news for escalation, Sonnet receives enriched context:
 - [ ] SQLite storage with proper indexing
 - [ ] Polling scheduler (every 5 min)
 
+**Git Commit**: After RSS pipeline functional and storing data
+
 ## Phase 2: AI Intelligence Layer
 
 ### 2A: Context Bridge
@@ -642,6 +654,8 @@ When Haiku flags news for escalation, Sonnet receives enriched context:
 - [ ] Atomic file writes
 - [ ] Staleness checking
 - [ ] Daily rotation
+
+**Git Commit**: After context bridge implemented and state files validated
 
 ### 2B: Haiku Scout
 - [ ] Deterministic anomaly thresholds
@@ -652,6 +666,8 @@ When Haiku flags news for escalation, Sonnet receives enriched context:
 - [ ] 5-minute scheduler
 - [ ] Escalation triggers (market + news)
 
+**Git Commit**: After Haiku Scout operational and anomaly detection validated
+
 ### 2C: Sonnet Tactician
 - [ ] System prompt with dual classification
 - [ ] **News deep dive prompt for escalations**
@@ -659,6 +675,8 @@ When Haiku flags news for escalation, Sonnet receives enriched context:
 - [ ] Full context loading (including news summary)
 - [ ] ±0.5 bounds enforcement
 - [ ] Escalation logic
+
+**Git Commit**: After Sonnet tactical adjustments validated
 
 ### 2D: Opus Strategist
 - [ ] System prompt with self-reflection
@@ -668,11 +686,15 @@ When Haiku flags news for escalation, Sonnet receives enriched context:
 - [ ] Escalation handling
 - [ ] News impact retrospective in self-reflection
 
+**Git Commit**: After Opus strategic forecasting operational
+
 ### 2E: Escalation Coordinator
 - [ ] State machine
 - [ ] Trading suspension
 - [ ] 2-minute timeout
 - [ ] News escalation priority handling
+
+**Git Commit**: After escalation flow tested (Haiku→Sonnet→Opus)
 
 ## Phase 3: Execution Layer
 
@@ -683,6 +705,8 @@ When Haiku flags news for escalation, Sonnet receives enriched context:
 - [ ] Position tracking
 - [ ] Stop-loss handling
 
+**Git Commit**: After exchange adapter validated with test orders
+
 ### 3B: Regime-Aware Strategy
 - [ ] HybridStrategy class
 - [ ] Technical indicators
@@ -691,11 +715,15 @@ When Haiku flags news for escalation, Sonnet receives enriched context:
 - [ ] Economic blackout handling
 - [ ] News-driven exposure reduction
 
+**Git Commit**: After strategy logic complete and indicators validated
+
 ### 3C: Risk Management
 - [ ] Position limits
 - [ ] Drawdown state machine
 - [ ] Circuit breakers
 - [ ] Economic event blackouts
+
+**Git Commit**: After risk management validated with test scenarios
 
 ## Phase 4: Integration & Testing
 - [ ] Scheduler wiring
@@ -705,14 +733,107 @@ When Haiku flags news for escalation, Sonnet receives enriched context:
 - [ ] RSS reliability testing
 - [ ] Monitoring & alerts
 
+**Git Commit**: After full integration and initial paper trading results validated
+
 ## Phase 5: Deployment
 - [ ] Docker setup
 - [ ] 7-day dry-run
 - [ ] Staged live rollout
 
+**Git Commit**: After 7-day dry-run successful
+**Git Commit**: After live deployment and monitoring operational
+
 ---
 
-# SECTION 6: PROJECT STRUCTURE
+# SECTION 6: GIT WORKFLOW & VERSION CONTROL
+
+## 6.1 Commit Strategy
+
+**Commit after major milestones** where all validations have been confirmed successful.
+
+### Commit Guidelines
+
+1. **Milestone-Based Commits**: Create a commit after completing each phase subsection (e.g., Phase 1A, Phase 1B, etc.)
+2. **Validation Required**: Only commit when:
+   - All tests pass
+   - API integrations validated
+   - No broken dependencies
+   - Code runs without errors
+3. **Meaningful Messages**: Use descriptive commit messages following this format:
+   ```
+   [Phase X.Y] Brief description
+
+   - Bullet point of what was added/changed
+   - Bullet point of what was validated
+   - Any important notes
+   ```
+
+### Example Commit Messages
+
+```bash
+# Phase 0 completion
+git commit -m "[Phase 0] Foundation complete - All APIs verified
+
+- Set up project structure and dependencies
+- Created configuration and schema files
+- Verified Aster DEX, Anthropic, CoinAPI, FRED APIs
+- Fixed CoinAPI indexes base URL issue
+- All verification scripts passing"
+
+# Phase 1A completion
+git commit -m "[Phase 1A] Aster DEX connector operational
+
+- REST client with HMAC SHA256 authentication
+- WebSocket client with auto-reconnect
+- OHLCV data fetching validated (5m, 1h, 4h, 1d)
+- Funding rate fetcher working
+- Data stored to SQLite market_data.db"
+```
+
+## 6.2 What to Track vs Ignore
+
+### Track (commit to git):
+- All source code (`src/`, `config/`)
+- Documentation (`docs/`)
+- Requirements and dependencies (`requirements.txt`)
+- Configuration templates (`.env.template`)
+- Database schemas (`.sql` files)
+- Test files (`tests/`)
+- Docker configuration
+- Helper scripts (`.bat`, `.sh`)
+
+### Do NOT track (add to .gitignore):
+- API keys and secrets (`.env`)
+- Virtual environment (`venv/`)
+- SQLite database files (`*.db`)
+- State files (`state/*.json`)
+- Log files (`logs/`)
+- Python cache (`__pycache__/`, `*.pyc`)
+- IDE config (`.vscode/`, `.idea/`)
+- Temporary files
+- Generated data (`data/`)
+
+## 6.3 Branch Strategy (Optional for Solo Development)
+
+For this project, a simple strategy:
+- **main**: Stable, tested code after each phase
+- **dev** (optional): Work-in-progress between milestones
+
+As a solo developer, you can commit directly to main after each validated milestone.
+
+## 6.4 Remote Repository Setup
+
+If pushing to GitHub/GitLab:
+```bash
+git remote add origin https://github.com/yourusername/crypto-trading-bot.git
+git push -u origin main
+```
+
+**IMPORTANT**: Never commit `.env` file to remote repository. Double-check it's in `.gitignore`.
+
+---
+
+# SECTION 7: PROJECT STRUCTURE
 
 ```
 hybrid-trading-system/
@@ -761,9 +882,9 @@ hybrid-trading-system/
 
 ---
 
-# SECTION 7: KEY SCHEMAS
+# SECTION 8: KEY SCHEMAS
 
-## 7.1 regime.json
+## 8.1 regime.json
 
 ```json
 {
@@ -829,7 +950,7 @@ hybrid-trading-system/
 }
 ```
 
-## 7.2 News Item Schema (Pydantic)
+## 8.2 News Item Schema (Pydantic)
 
 ```python
 from pydantic import BaseModel
@@ -874,7 +995,7 @@ class NewsItem(BaseModel):
 
 ---
 
-# SECTION 8: CONFIGURATION
+# SECTION 9: CONFIGURATION
 
 ## Environment Variables
 ```bash
@@ -919,7 +1040,7 @@ TELEGRAM_CHAT_ID=
 
 ---
 
-# SECTION 9: SUCCESS CRITERIA
+# SECTION 10: SUCCESS CRITERIA
 
 ## MVP
 - [ ] Three AI tiers operational
