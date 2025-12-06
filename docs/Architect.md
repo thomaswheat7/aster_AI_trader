@@ -688,15 +688,17 @@ When Haiku flags news for escalation, Sonnet receives enriched context:
 **Status**: ✅ Complete - All 14 tests passed, context files operational
 
 ### 2B: Haiku Scout
-- [ ] Deterministic anomaly thresholds
-- [ ] Economic event awareness
-- [ ] **RSS news classification pipeline**
-- [ ] **Haiku sentiment prompt engineering**
-- [ ] **Escalation trigger logic for news**
-- [ ] 5-minute scheduler
-- [ ] Escalation triggers (market + news)
+- [x] Deterministic anomaly thresholds
+- [x] Economic event awareness
+- [x] **RSS news classification pipeline**
+- [x] **Haiku sentiment prompt engineering**
+- [x] **Escalation trigger logic for news**
+- [x] Context bridge integration (logs to daily_activity.json)
+- [ ] 5-minute scheduler (deferred to deployment)
+- [x] Escalation triggers (market + news)
 
 **Git Commit**: After Haiku Scout operational and anomaly detection validated
+**Status**: ✅ Complete - Anomaly detection and news classification operational
 
 ### 2C: Sonnet Tactician
 - [ ] System prompt with dual classification
