@@ -701,14 +701,17 @@ When Haiku flags news for escalation, Sonnet receives enriched context:
 **Status**: ✅ Complete - Anomaly detection and news classification operational
 
 ### 2C: Sonnet Tactician
-- [ ] System prompt with dual classification
-- [ ] **News deep dive prompt for escalations**
-- [ ] 30-minute scheduler + on-demand
-- [ ] Full context loading (including news summary)
-- [ ] ±0.5 bounds enforcement
-- [ ] Escalation logic
+- [x] System prompt with confidence adjustment logic
+- [x] **News deep dive prompt for escalations**
+- [x] Context gathering (market + activity + news)
+- [x] Full context loading (including news summary)
+- [x] ±0.5 bounds enforcement
+- [x] Escalation logic (to Opus)
+- [x] Daily activity logging
+- [ ] 30-minute scheduler + on-demand (deferred to deployment)
 
 **Git Commit**: After Sonnet tactical adjustments validated
+**Status**: ✅ Complete - Confidence adjustments and news deep dive operational
 
 ### 2D: Opus Strategist
 - [ ] System prompt with self-reflection
