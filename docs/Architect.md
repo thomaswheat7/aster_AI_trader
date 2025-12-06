@@ -676,12 +676,16 @@ When Haiku flags news for escalation, Sonnet receives enriched context:
 ## Phase 2: AI Intelligence Layer
 
 ### 2A: Context Bridge
-- [ ] Pydantic schemas (direction + volatility regimes)
-- [ ] Atomic file writes
-- [ ] Staleness checking
-- [ ] Daily rotation
+- [x] Pydantic schemas (direction + volatility regimes)
+- [x] Atomic file writes
+- [x] Staleness checking
+- [x] Daily rotation
+- [x] Oracle memory management
+- [x] Regime state management
+- [x] Daily activity log with auto-rotation
 
 **Git Commit**: After context bridge implemented and state files validated
+**Status**: ✅ Complete - All 14 tests passed, context files operational
 
 ### 2B: Haiku Scout
 - [ ] Deterministic anomaly thresholds
