@@ -143,10 +143,10 @@ class SonnetTactician:
 - Age: {regime.age_minutes():.1f} minutes
 
 MARKET CONTEXT:
-- BTC Price: ${market_context.get('btc_price_current', 'N/A'):,.2f}
+- BTC Price: ${market_context.get('btc_price_current', 0):,.2f} (0 = unavailable)
 - 24h Change: {market_context.get('btc_change_24h', 0) * 100:+.2f}%
 - 6h Price Range: {market_context.get('price_range_6h', 0) * 100:.2f}%
-- CAPIVIX: {market_context.get('capivix', 'N/A')}
+- CAPIVIX: {market_context.get('capivix', 0):.1f} (0 = unavailable)
 - Funding Rate: {market_context.get('funding_rate', 0) * 100:.4f}%
 
 TODAY'S ACTIVITY (Since {daily_activity.created_at.strftime('%H:%M UTC')}):
