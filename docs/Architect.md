@@ -370,7 +370,7 @@ RSS_SOURCES = [
 ├─────────────────────────────────────────────────────────────────┤
 │  1. Fetch all RSS feeds (feedparser library)                    │
 │  2. Deduplicate by URL hash + title similarity                  │
-│  3. Filter for tracked assets (BTC, ETH, SOL, BNB, ZEC, ASTER) │
+│  3. Filter for tracked assets (BTC, SOL, BNB, ZEC, ASTER)      │
 │  4. Store raw items to news_items table                         │
 └──────────────────────────┬──────────────────────────────────────┘
                            │
@@ -645,15 +645,18 @@ When Haiku flags news for escalation, Sonnet receives enriched context:
 **Status**: ✅ Complete - All tests passed, economic calendar operational
 
 ### 1D: RSS News Integration
-- [ ] RSS fetcher with feedparser
-- [ ] Multi-source aggregation (4 feeds)
-- [ ] URL deduplication (hash-based)
-- [ ] Title similarity detection
-- [ ] Asset keyword filtering (BTC, ETH, SOL, BNB, ZEC, ASTER)
-- [ ] SQLite storage with proper indexing
-- [ ] Polling scheduler (every 5 min)
+- [x] RSS fetcher with feedparser
+- [x] Multi-source aggregation (4 feeds: Cointelegraph, CoinDesk, Decrypt, The Block)
+- [x] URL deduplication (SHA256 hash-based)
+- [x] Title similarity detection (85% threshold)
+- [x] Asset keyword filtering (BTC, SOL, BNB, ZEC, ASTER - ETH removed per user request)
+- [x] Crypto relevance filtering
+- [x] SQLite storage with proper indexing
+- [x] Database migration support
+- [ ] Polling scheduler (every 5 min) - deferred to Phase 2B
 
 **Git Commit**: After RSS pipeline functional and storing data
+**Status**: ✅ Complete - RSS feeds fetching, deduplication working, database operational
 
 ## Phase 2: AI Intelligence Layer
 
