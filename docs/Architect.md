@@ -714,14 +714,17 @@ When Haiku flags news for escalation, Sonnet receives enriched context:
 **Status**: ✅ Complete - Confidence adjustments and news deep dive operational
 
 ### 2D: Opus Strategist
-- [ ] System prompt with self-reflection
-- [ ] 12-hour scheduler (05:00, 17:00 UTC)
-- [ ] Oracle Memory management
-- [ ] Dual regime setting
-- [ ] Escalation handling
-- [ ] News impact retrospective in self-reflection
+- [x] System prompt with self-reflection
+- [x] Multi-timeframe market analysis (1h/4h/1d)
+- [x] Oracle Memory management (20-day rolling window)
+- [x] Dual regime setting (direction + volatility)
+- [x] Prediction storage for future reflection
+- [x] Self-reflection on past forecasts
+- [x] News impact retrospective in reflection
+- [ ] 12-hour scheduler (05:00, 17:00 UTC) - deferred to deployment
 
 **Git Commit**: After Opus strategic forecasting operational
+**Status**: ✅ Complete - Strategic forecasting and self-reflection operational
 
 ### 2E: Escalation Coordinator
 - [ ] State machine

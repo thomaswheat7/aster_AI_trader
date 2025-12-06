@@ -2,5 +2,6 @@
 
 from src.ai.haiku_scout import HaikuScout, AnomalyType
 from src.ai.sonnet_tactician import SonnetTactician
+from src.ai.opus_strategist import OpusStrategist
 
-__all__ = ['HaikuScout', 'AnomalyType', 'SonnetTactician']
+__all__ = ['HaikuScout', 'AnomalyType', 'SonnetTactician', 'OpusStrategist']
