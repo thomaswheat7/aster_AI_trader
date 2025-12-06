@@ -740,32 +740,29 @@ When Haiku flags news for escalation, Sonnet receives enriched context:
 
 ## Phase 3: Execution Layer
 
-### 3A: Aster Exchange Adapter
-- [ ] CCXT compatibility check
-- [ ] Custom adapter if needed
-- [ ] Order placement
-- [ ] Position tracking
-- [ ] Stop-loss handling
-
-**Git Commit**: After exchange adapter validated with test orders
-
-### 3B: Regime-Aware Strategy
-- [ ] HybridStrategy class
-- [ ] Technical indicators
-- [ ] Direction-based entry logic
-- [ ] Volatility-based sizing/stops
-- [ ] Economic blackout handling
-- [ ] News-driven exposure reduction
-
-**Git Commit**: After strategy logic complete and indicators validated
-
-### 3C: Risk Management
-- [ ] Position limits
-- [ ] Drawdown state machine
-- [ ] Circuit breakers
-- [ ] Economic event blackouts
+### 3A: Risk Management & Exchange Adapter
+- [x] Order placement methods (Aster client)
+- [x] Position tracking methods
+- [x] Risk Manager class
+- [x] Regime-aware position sizing
+- [x] Volatility-based stop-loss calculation
+- [x] Confidence-based scaling
+- [x] Drawdown state machine (5 states)
+- [x] Trading permission checks
+- [x] Economic blackout handling
+- [x] Exposure calculations
 
 **Git Commit**: After risk management validated with test scenarios
+**Status**: ✅ Complete - Risk management and trading methods operational
+
+### 3B: Regime-Aware Strategy (Deferred)
+- [ ] Freqtrade strategy integration
+- [ ] Technical indicators
+- [ ] Direction-based entry logic
+- [ ] Strategy backtesting
+
+**Git Commit**: After strategy logic complete and indicators validated
+**Note**: Can be implemented when needed - Risk Manager provides all necessary regime-aware calculations
 
 ## Phase 4: Integration & Testing
 - [ ] Scheduler wiring

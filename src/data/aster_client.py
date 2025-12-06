@@ -391,6 +391,191 @@ class AsterClient:
         return await self._request("GET", "/fapi/v2/positionRisk", signed=True, params=params)
 
     # ========================================
+    # TRADING ENDPOINTS
+    # ========================================
+
+    async def place_order(
+        self,
+        symbol: str,
+        side: str,
+        order_type: str,
+        quantity: Optional[float] = None,
+        price: Optional[float] = None,
+        time_in_force: str = "GTC",
+        stop_price: Optional[float] = None,
+        close_position: bool = False,
+        reduce_only: bool = False,
+        **kwargs
+    ) -> Dict[str, Any]:
+        """
+        Place a new order (requires authentication).
+
+        Args:
+            symbol: Trading pair (e.g., "BTCUSDT")
+            side: "BUY" or "SELL"
+            order_type: "LIMIT", "MARKET", "STOP", "STOP_MARKET", "TAKE_PROFIT", "TAKE_PROFIT_MARKET"
+            quantity: Order quantity (required unless close_position=True)
+            price: Order price (required for LIMIT orders)
+            time_in_force: "GTC" (Good Till Cancel), "IOC" (Immediate or Cancel), "FOK" (Fill or Kill)
+            stop_price: Stop price for STOP/TAKE_PROFIT orders
+            close_position: Close all positions (for MARKET orders)
+            reduce_only: Only reduce position size
+            **kwargs: Additional parameters (e.g., newClientOrderId, workingType)
+
+        Returns:
+            Order response with orderId, status, etc.
+        """
+        params = {
+            "symbol": symbol.upper(),
+            "side": side.upper(),
+            "type": order_type.upper(),
+        }
+
+        if quantity is not None:
+            params["quantity"] = str(quantity)
+
+        if price is not None:
+            params["price"] = str(price)
+
+        if stop_price is not None:
+            params["stopPrice"] = str(stop_price)
+
+        if time_in_force and order_type.upper() in ["LIMIT", "STOP", "TAKE_PROFIT"]:
+            params["timeInForce"] = time_in_force
+
+        if close_position:
+            params["closePosition"] = "true"
+
+        if reduce_only:
+            params["reduceOnly"] = "true"
+
+        # Add any additional parameters
+        params.update(kwargs)
+
+        return await self._request("POST", "/fapi/v1/order", signed=True, params=params)
+
+    async def cancel_order(
+        self,
+        symbol: str,
+        order_id: Optional[int] = None,
+        orig_client_order_id: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """
+        Cancel an active order (requires authentication).
+
+        Args:
+            symbol: Trading pair
+            order_id: Order ID (either this or orig_client_order_id required)
+            orig_client_order_id: Original client order ID
+
+        Returns:
+            Cancellation response
+        """
+        if not order_id and not orig_client_order_id:
+            raise ValueError("Either order_id or orig_client_order_id must be provided")
+
+        params = {"symbol": symbol.upper()}
+
+        if order_id:
+            params["orderId"] = order_id
+        if orig_client_order_id:
+            params["origClientOrderId"] = orig_client_order_id
+
+        return await self._request("DELETE", "/fapi/v1/order", signed=True, params=params)
+
+    async def cancel_all_orders(self, symbol: str) -> Dict[str, Any]:
+        """
+        Cancel all open orders for a symbol (requires authentication).
+
+        Args:
+            symbol: Trading pair
+
+        Returns:
+            Cancellation response
+        """
+        params = {"symbol": symbol.upper()}
+        return await self._request("DELETE", "/fapi/v1/allOpenOrders", signed=True, params=params)
+
+    async def get_order_status(
+        self,
+        symbol: str,
+        order_id: Optional[int] = None,
+        orig_client_order_id: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """
+        Query order status (requires authentication).
+
+        Args:
+            symbol: Trading pair
+            order_id: Order ID (either this or orig_client_order_id required)
+            orig_client_order_id: Original client order ID
+
+        Returns:
+            Order status information
+        """
+        if not order_id and not orig_client_order_id:
+            raise ValueError("Either order_id or orig_client_order_id must be provided")
+
+        params = {"symbol": symbol.upper()}
+
+        if order_id:
+            params["orderId"] = order_id
+        if orig_client_order_id:
+            params["origClientOrderId"] = orig_client_order_id
+
+        return await self._request("GET", "/fapi/v1/order", signed=True, params=params)
+
+    async def get_open_orders(self, symbol: Optional[str] = None) -> List[Dict[str, Any]]:
+        """
+        Get all open orders (requires authentication).
+
+        Args:
+            symbol: Trading pair (optional, returns all if None)
+
+        Returns:
+            List of open orders
+        """
+        params = {}
+        if symbol:
+            params["symbol"] = symbol.upper()
+
+        return await self._request("GET", "/fapi/v1/openOrders", signed=True, params=params)
+
+    async def change_leverage(self, symbol: str, leverage: int) -> Dict[str, Any]:
+        """
+        Change leverage for a symbol (requires authentication).
+
+        Args:
+            symbol: Trading pair
+            leverage: Leverage level (1-125)
+
+        Returns:
+            Leverage change response
+        """
+        params = {
+            "symbol": symbol.upper(),
+            "leverage": leverage
+        }
+        return await self._request("POST", "/fapi/v1/leverage", signed=True, params=params)
+
+    async def change_margin_type(self, symbol: str, margin_type: str) -> Dict[str, Any]:
+        """
+        Change margin type for a symbol (requires authentication).
+
+        Args:
+            symbol: Trading pair
+            margin_type: "ISOLATED" or "CROSSED"
+
+        Returns:
+            Margin type change response
+        """
+        params = {
+            "symbol": symbol.upper(),
+            "marginType": margin_type.upper()
+        }
+        return await self._request("POST", "/fapi/v1/marginType", signed=True, params=params)
+
+    # ========================================
     # CONVENIENCE METHODS
     # ========================================
 
