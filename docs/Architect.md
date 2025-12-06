@@ -257,7 +257,7 @@ Scheduled Operation:
 ### Indexes Used
 | Index | ID Pattern | Purpose |
 |-------|------------|---------|
-| CAPIVIX | `IDX_CAPIVIX_BTC_USD` | 30-day implied volatility |
+| CAPIVIX | `IDX_VOL_CAPIVIX_BTC_USD` | 30-day implied volatility |
 | PRIMKT | `IDX_REFRATE_PRIMKT_BTC_USD` | Principal market price |
 | VWAP | `IDX_REFRATE_VWAP_BTC` | Volume-weighted average |
 
@@ -623,11 +623,13 @@ When Haiku flags news for escalation, Sonnet receives enriched context:
 **Status**: ✅ Complete - All tests passed
 
 ### 1B: CoinAPI Volatility
-- [ ] REST client for CAPIVIX
-- [ ] WebSocket subscription
-- [ ] Caching with staleness
+- [x] REST client for CAPIVIX, VWAP, PRIMKT
+- [x] WebSocket subscription
+- [x] Caching with staleness detection
+- [x] Historical data fallback
 
 **Git Commit**: After CAPIVIX integration validated
+**Status**: ✅ Complete - All three BTC indexes (CAPIVIX, VWAP, PRIMKT) validated
 
 ### 1C: FRED Economic Calendar
 - [ ] fredapi integration
