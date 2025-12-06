@@ -272,10 +272,10 @@ class OracleMemory(BaseModel):
     """
     Oracle memory (oracle_memory.json)
 
-    Rolling 10-day window of Opus reflections for self-improvement.
+    Rolling 20-day window of Opus reflections for self-improvement.
     """
     updated_at: datetime
-    retention_days: int = 10
+    retention_days: int = 20
 
     reflections: List[OpusReflection] = Field(default_factory=list)
 
