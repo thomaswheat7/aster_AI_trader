@@ -219,6 +219,15 @@ async def test_market_storage():
             print(f"    Breakdown:")
             for urgency, count in stats['news_events_breakdown'].items():
                 print(f"      • {urgency}: {count} events")
+        print()
+
+        print(f"  Oracle Predictions:")
+        print(f"    Total predictions: {stats['oracle_predictions_total']}")
+        if stats['oracle_predictions_by_model']:
+            print(f"    By model:")
+            for model, count in stats['oracle_predictions_by_model'].items():
+                print(f"      • {model}: {count} predictions")
+        print(f"    With outcomes: {stats['oracle_predictions_with_outcomes']}")
 
     except Exception as e:
         print(f"[ERROR] Error: {e}")
@@ -404,6 +413,111 @@ async def test_market_storage():
     except Exception as e:
         print(f"[ERROR] Error: {e}")
 
+    # Test 12: Oracle Predictions (NEW)
+    print("\n\nTest 12: Oracle Predictions Storage")
+    print("-" * 70)
+    print("Storing simulated oracle predictions and outcomes...\n")
+
+    try:
+        # Store initial prediction
+        prediction_time = datetime.utcnow() - timedelta(hours=12)
+
+        success = storage.store_oracle_prediction(
+            prediction_timestamp=prediction_time,
+            ai_model="opus",
+            analysis_period_hours=12,
+            predicted_direction="BULLISH",
+            predicted_volatility="MED",
+            regime_confidence=0.75,
+            btc_price=89300.0,
+            capivix_value=51.2,
+            funding_rate=0.015
+        )
+
+        if success:
+            print("  [OK] Stored Opus prediction (BULLISH/MED, confidence 0.75)")
+
+        # Update with actual outcome
+        success = storage.update_oracle_outcome(
+            prediction_timestamp=prediction_time,
+            ai_model="opus",
+            actual_direction="BULLISH",
+            actual_volatility="HIGH",  # Was MED, became HIGH
+            actual_price_change_pct=2.3,
+            actual_realized_vol=52.8,
+            direction_correct=True,
+            volatility_correct=False,  # Predicted MED, was HIGH
+            confidence_vs_reality="calibrated",
+            news_escalations_count=1,
+            news_impact_summary="SEC ETF approval caused vol spike",
+            what_went_well="Correctly identified bullish direction",
+            what_to_improve="Need to weight news escalations for vol predictions",
+            regime_changes=["MED -> HIGH volatility at 14:35 UTC"]
+        )
+
+        if success:
+            print("  [OK] Updated outcome (Direction: CORRECT, Volatility: WRONG)")
+
+        # Store second prediction
+        prediction_time2 = datetime.utcnow() - timedelta(hours=36)
+
+        storage.store_oracle_prediction(
+            prediction_timestamp=prediction_time2,
+            ai_model="opus",
+            analysis_period_hours=12,
+            predicted_direction="RANGEBOUND",
+            predicted_volatility="LOW",
+            regime_confidence=0.65,
+            btc_price=88500.0,
+            capivix_value=42.0,
+            funding_rate=0.008
+        )
+
+        storage.update_oracle_outcome(
+            prediction_timestamp=prediction_time2,
+            ai_model="opus",
+            actual_direction="RANGEBOUND",
+            actual_volatility="LOW",
+            actual_price_change_pct=0.5,
+            actual_realized_vol=38.2,
+            direction_correct=True,
+            volatility_correct=True,
+            confidence_vs_reality="calibrated",
+            news_escalations_count=0,
+            news_impact_summary="No significant news",
+            what_went_well="Both direction and volatility correct in quiet market",
+            what_to_improve="Could increase confidence in quiet periods",
+            regime_changes=[]
+        )
+
+        print("  [OK] Stored second prediction (both correct)")
+
+        # Get accuracy stats
+        print("\n  Calculating accuracy statistics...")
+        stats = storage.get_oracle_accuracy_stats(ai_model="opus", days=20)
+
+        print(f"\n  Oracle Accuracy (Opus, last 20 days):")
+        print(f"    Total predictions: {stats['total_predictions']}")
+        print(f"    Direction accuracy: {stats['direction_accuracy'] * 100:.1f}%")
+        print(f"    Volatility accuracy: {stats['volatility_accuracy'] * 100:.1f}%")
+        print(f"    Overall accuracy: {stats['overall_accuracy'] * 100:.1f}%")
+        print(f"    Avg confidence: {stats['avg_confidence']:.2f}")
+        print(f"    Predictions with news impact: {stats['predictions_with_news_impact']}")
+
+        # Get recent predictions
+        predictions = storage.get_oracle_predictions(
+            ai_model="opus",
+            only_with_outcomes=True,
+            limit=5
+        )
+
+        print(f"\n  Recent predictions with outcomes: {len(predictions)}")
+
+    except Exception as e:
+        print(f"[ERROR] Error: {e}")
+        import traceback
+        traceback.print_exc()
+
     print("\n" + "="*70)
     print("  TEST COMPLETE")
     print("="*70 + "\n")
@@ -417,6 +531,7 @@ async def test_market_storage():
     print("  - CoinAPI indexes (CAPIVIX, VWAP, PRIMKT) stored")
     print("  - Economic releases (HIGH/EXTREME) logged")
     print("  - News events (Haiku-flagged) tracked")
+    print("  - Oracle predictions tracking (NEW)")
     print("  - Time-range queries functional")
     print("  - Ready for AI intelligence layer (Phase 2)")
     print()

@@ -174,6 +174,51 @@ class MarketDataStorage:
             )
         """)
 
+        # Create oracle predictions table
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS oracle_predictions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                prediction_timestamp DATETIME NOT NULL,
+                analysis_period_hours INTEGER NOT NULL,
+                ai_model VARCHAR(20) NOT NULL,
+
+                -- Predictions
+                predicted_direction VARCHAR(20) NOT NULL,
+                predicted_volatility VARCHAR(20) NOT NULL,
+                regime_confidence DECIMAL(4, 3) NOT NULL,
+
+                -- Market context at prediction time
+                btc_price DECIMAL(20, 8),
+                capivix_value DECIMAL(10, 4),
+                funding_rate DECIMAL(10, 8),
+
+                -- Actual outcomes (filled in after analysis_period_hours)
+                actual_direction VARCHAR(20),
+                actual_volatility VARCHAR(20),
+                actual_price_change_pct DECIMAL(10, 4),
+                actual_realized_vol DECIMAL(10, 4),
+
+                -- Accuracy flags
+                direction_correct BOOLEAN,
+                volatility_correct BOOLEAN,
+                confidence_vs_reality VARCHAR(20),
+
+                -- Reflection metadata
+                reflection_added_at DATETIME,
+                what_went_well TEXT,
+                what_to_improve TEXT,
+                regime_changes TEXT,
+
+                -- News impact
+                news_escalations_count INTEGER DEFAULT 0,
+                news_impact_summary TEXT,
+
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+                UNIQUE(prediction_timestamp, ai_model)
+            )
+        """)
+
         # Create indexes for performance
         cursor.execute("""
             CREATE INDEX IF NOT EXISTS idx_ohlcv_symbol_time
@@ -210,6 +255,14 @@ class MarketDataStorage:
         cursor.execute("""
             CREATE INDEX IF NOT EXISTS idx_news_events_urgency
             ON news_events(urgency, published_at DESC)
+        """)
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_oracle_predictions_time
+            ON oracle_predictions(prediction_timestamp DESC)
+        """)
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_oracle_predictions_model
+            ON oracle_predictions(ai_model, prediction_timestamp DESC)
         """)
 
         conn.commit()
@@ -645,6 +698,25 @@ class MarketDataStorage:
             row[0]: row[1] for row in cursor.fetchall()
         }
 
+        # Oracle predictions stats
+        cursor.execute("SELECT COUNT(*) FROM oracle_predictions")
+        stats['oracle_predictions_total'] = cursor.fetchone()[0]
+
+        cursor.execute("""
+            SELECT ai_model, COUNT(*) as count
+            FROM oracle_predictions
+            GROUP BY ai_model
+        """)
+        stats['oracle_predictions_by_model'] = {
+            row[0]: row[1] for row in cursor.fetchall()
+        }
+
+        cursor.execute("""
+            SELECT COUNT(*) FROM oracle_predictions
+            WHERE actual_direction IS NOT NULL
+        """)
+        stats['oracle_predictions_with_outcomes'] = cursor.fetchone()[0]
+
         conn.close()
         return stats
 
@@ -1063,3 +1135,287 @@ class MarketDataStorage:
         conn.close()
 
         return events
+
+    # ========================================
+    # ORACLE PREDICTIONS STORAGE
+    # ========================================
+
+    def store_oracle_prediction(
+        self,
+        prediction_timestamp: datetime,
+        ai_model: str,
+        analysis_period_hours: int,
+        predicted_direction: str,
+        predicted_volatility: str,
+        regime_confidence: float,
+        btc_price: Optional[float] = None,
+        capivix_value: Optional[float] = None,
+        funding_rate: Optional[float] = None
+    ) -> bool:
+        """
+        Store initial oracle prediction (before outcomes known).
+
+        Args:
+            prediction_timestamp: When prediction was made
+            ai_model: AI model (opus/sonnet/haiku)
+            analysis_period_hours: Hours until next reflection
+            predicted_direction: BULLISH/BEARISH/RANGEBOUND
+            predicted_volatility: LOW/MED/HIGH/EXTREME
+            regime_confidence: Confidence level (0.0-1.0)
+            btc_price: BTC price at prediction time
+            capivix_value: CAPIVIX value at prediction time
+            funding_rate: Funding rate at prediction time
+
+        Returns:
+            True if stored successfully
+        """
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+
+        try:
+            cursor.execute("""
+                INSERT OR IGNORE INTO oracle_predictions (
+                    prediction_timestamp, ai_model, analysis_period_hours,
+                    predicted_direction, predicted_volatility, regime_confidence,
+                    btc_price, capivix_value, funding_rate
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                prediction_timestamp.isoformat(), ai_model, analysis_period_hours,
+                predicted_direction, predicted_volatility, regime_confidence,
+                btc_price, capivix_value, funding_rate
+            ))
+
+            conn.commit()
+            logger.info(f"Stored oracle prediction from {ai_model}: {predicted_direction}/{predicted_volatility}")
+            return True
+
+        except Exception as e:
+            logger.error(f"Error storing oracle prediction: {e}")
+            return False
+
+        finally:
+            conn.close()
+
+    def update_oracle_outcome(
+        self,
+        prediction_timestamp: datetime,
+        ai_model: str,
+        actual_direction: str,
+        actual_volatility: str,
+        actual_price_change_pct: float,
+        actual_realized_vol: float,
+        direction_correct: bool,
+        volatility_correct: bool,
+        confidence_vs_reality: str,
+        news_escalations_count: int = 0,
+        news_impact_summary: Optional[str] = None,
+        what_went_well: Optional[str] = None,
+        what_to_improve: Optional[str] = None,
+        regime_changes: Optional[List[str]] = None
+    ) -> bool:
+        """
+        Update oracle prediction with actual outcomes (after analysis period).
+
+        Args:
+            prediction_timestamp: Original prediction timestamp
+            ai_model: AI model
+            actual_direction: Actual market direction
+            actual_volatility: Actual volatility level
+            actual_price_change_pct: Actual price change %
+            actual_realized_vol: Actual realized volatility
+            direction_correct: Was direction prediction correct?
+            volatility_correct: Was volatility prediction correct?
+            confidence_vs_reality: overconfident/calibrated/underconfident
+            news_escalations_count: Number of news escalations during period
+            news_impact_summary: Summary of news impact
+            what_went_well: Reflection on successes
+            what_to_improve: Reflection on areas to improve
+            regime_changes: List of regime changes during period
+
+        Returns:
+            True if updated successfully
+        """
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+
+        try:
+            regime_changes_json = json.dumps(regime_changes) if regime_changes else None
+
+            cursor.execute("""
+                UPDATE oracle_predictions
+                SET actual_direction = ?,
+                    actual_volatility = ?,
+                    actual_price_change_pct = ?,
+                    actual_realized_vol = ?,
+                    direction_correct = ?,
+                    volatility_correct = ?,
+                    confidence_vs_reality = ?,
+                    news_escalations_count = ?,
+                    news_impact_summary = ?,
+                    what_went_well = ?,
+                    what_to_improve = ?,
+                    regime_changes = ?,
+                    reflection_added_at = ?
+                WHERE prediction_timestamp = ? AND ai_model = ?
+            """, (
+                actual_direction, actual_volatility,
+                actual_price_change_pct, actual_realized_vol,
+                direction_correct, volatility_correct,
+                confidence_vs_reality,
+                news_escalations_count, news_impact_summary,
+                what_went_well, what_to_improve, regime_changes_json,
+                datetime.now().isoformat(),
+                prediction_timestamp.isoformat(), ai_model
+            ))
+
+            conn.commit()
+            logger.info(f"Updated oracle outcome for {ai_model} at {prediction_timestamp}")
+            return True
+
+        except Exception as e:
+            logger.error(f"Error updating oracle outcome: {e}")
+            return False
+
+        finally:
+            conn.close()
+
+    def get_oracle_predictions(
+        self,
+        ai_model: Optional[str] = None,
+        start_time: Optional[datetime] = None,
+        end_time: Optional[datetime] = None,
+        only_with_outcomes: bool = False,
+        limit: int = 100
+    ) -> List[Dict[str, Any]]:
+        """
+        Get oracle predictions with optional filtering.
+
+        Args:
+            ai_model: Filter by AI model
+            start_time: Start time filter
+            end_time: End time filter
+            only_with_outcomes: Only return predictions with outcomes filled
+            limit: Maximum number of entries
+
+        Returns:
+            List of prediction entries
+        """
+        conn = sqlite3.connect(self.db_path)
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+
+        query = "SELECT * FROM oracle_predictions WHERE 1=1"
+        params = []
+
+        if ai_model:
+            query += " AND ai_model = ?"
+            params.append(ai_model)
+
+        if start_time:
+            query += " AND prediction_timestamp >= ?"
+            params.append(start_time.isoformat())
+
+        if end_time:
+            query += " AND prediction_timestamp <= ?"
+            params.append(end_time.isoformat())
+
+        if only_with_outcomes:
+            query += " AND actual_direction IS NOT NULL"
+
+        query += " ORDER BY prediction_timestamp DESC LIMIT ?"
+        params.append(limit)
+
+        cursor.execute(query, params)
+        rows = cursor.fetchall()
+
+        predictions = [dict(row) for row in rows]
+        conn.close()
+
+        return predictions
+
+    def get_oracle_accuracy_stats(
+        self,
+        ai_model: str = "opus",
+        days: int = 20
+    ) -> Dict[str, Any]:
+        """
+        Calculate oracle accuracy statistics over time period.
+
+        Args:
+            ai_model: AI model to analyze
+            days: Number of days to analyze
+
+        Returns:
+            Dictionary with accuracy statistics
+        """
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+
+        cutoff = datetime.now() - timedelta(days=days)
+
+        # Get all predictions with outcomes
+        cursor.execute("""
+            SELECT
+                predicted_direction,
+                actual_direction,
+                predicted_volatility,
+                actual_volatility,
+                direction_correct,
+                volatility_correct,
+                regime_confidence,
+                confidence_vs_reality,
+                actual_price_change_pct,
+                news_escalations_count
+            FROM oracle_predictions
+            WHERE ai_model = ?
+              AND prediction_timestamp >= ?
+              AND actual_direction IS NOT NULL
+            ORDER BY prediction_timestamp DESC
+        """, (ai_model, cutoff.isoformat()))
+
+        rows = cursor.fetchall()
+        conn.close()
+
+        if not rows:
+            return {
+                "ai_model": ai_model,
+                "period_days": days,
+                "total_predictions": 0,
+                "direction_accuracy": 0.0,
+                "volatility_accuracy": 0.0,
+                "overall_accuracy": 0.0
+            }
+
+        total = len(rows)
+        direction_correct = sum(1 for r in rows if r[4])  # direction_correct column
+        volatility_correct = sum(1 for r in rows if r[5])  # volatility_correct column
+        both_correct = sum(1 for r in rows if r[4] and r[5])
+
+        # Confidence calibration
+        overconfident = sum(1 for r in rows if r[7] == "overconfident")
+        calibrated = sum(1 for r in rows if r[7] == "calibrated")
+        underconfident = sum(1 for r in rows if r[7] == "underconfident")
+
+        # Average metrics
+        avg_confidence = sum(r[6] for r in rows if r[6] is not None) / total if total > 0 else 0
+        avg_price_change = sum(abs(r[8]) for r in rows if r[8] is not None) / total if total > 0 else 0
+
+        # News impact
+        predictions_with_news = sum(1 for r in rows if r[9] > 0)
+
+        return {
+            "ai_model": ai_model,
+            "period_days": days,
+            "total_predictions": total,
+            "direction_accuracy": direction_correct / total,
+            "volatility_accuracy": volatility_correct / total,
+            "overall_accuracy": both_correct / total,
+            "confidence_calibration": {
+                "overconfident": overconfident,
+                "calibrated": calibrated,
+                "underconfident": underconfident
+            },
+            "avg_confidence": avg_confidence,
+            "avg_abs_price_change": avg_price_change,
+            "predictions_with_news_impact": predictions_with_news
+        }
