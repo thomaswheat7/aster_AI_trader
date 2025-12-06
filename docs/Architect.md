@@ -617,7 +617,7 @@ When Haiku flags news for escalation, Sonnet receives enriched context:
 - [x] WebSocket with ping/pong and 24h reconnect
 - [x] OHLCV fetcher (5m, 1h, 4h, 1d)
 - [x] Funding rate fetcher
-- [ ] SQLite storage (deferred to Phase 1E)
+- [x] SQLite storage (completed in Phase 1E)
 
 **Git Commit**: After completing Aster DEX connector and validating REST/WebSocket connectivity
 **Status**: ✅ Complete - All tests passed
@@ -657,6 +657,21 @@ When Haiku flags news for escalation, Sonnet receives enriched context:
 
 **Git Commit**: After RSS pipeline functional and storing data
 **Status**: ✅ Complete - RSS feeds fetching, deduplication working, database operational
+
+### 1E: SQLite Storage for Market Data
+- [x] Database schema with proper indexing
+- [x] OHLCV storage and retrieval (with timeframe support)
+- [x] Funding rate storage (with mark_price field)
+- [x] Ticker and mark price storage
+- [x] CoinAPI indexes storage (CAPIVIX, VWAP, PRIMKT)
+- [x] Economic releases storage (HIGH/EXTREME impact with actual/forecast/previous values)
+- [x] News events storage (Haiku-flagged with sentiment, relevance, urgency)
+- [x] Time-range queries
+- [x] Database statistics and cleanup utilities
+- [x] Integration tests with Aster DEX and CoinAPI clients
+
+**Git Commit**: After market data storage validated with all components
+**Status**: ✅ Complete - All 11 tests passed, database operational with enhanced features
 
 ## Phase 2: AI Intelligence Layer
 
