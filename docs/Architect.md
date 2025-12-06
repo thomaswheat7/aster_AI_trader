@@ -632,12 +632,17 @@ When Haiku flags news for escalation, Sonnet receives enriched context:
 **Status**: ✅ Complete - All three BTC indexes (CAPIVIX, VWAP, PRIMKT) validated
 
 ### 1C: FRED Economic Calendar
-- [ ] fredapi integration
-- [ ] Release calendar fetcher
-- [ ] High-impact release tracking
-- [ ] "Time until next release" calculator
+- [x] FRED REST API client
+- [x] Release calendar fetcher
+- [x] High-impact release tracking (NFP, CPI, GDP, FOMC, PPI, Retail Sales)
+- [x] "Time until next release" calculator
+- [x] Upcoming releases (next 24-48h)
+- [x] Recent releases (last 7-14 days)
+- [x] Calendar summary with impact levels
+- [x] Data caching (1-hour TTL)
 
 **Git Commit**: After FRED calendar successfully fetching releases
+**Status**: ✅ Complete - All tests passed, economic calendar operational
 
 ### 1D: RSS News Integration
 - [ ] RSS fetcher with feedparser
