@@ -17,7 +17,7 @@ from src.context import (
     AIModel, OpusReflection, GlobalState, PairState, Bias
 )
 from src.data.market_storage import MarketDataStorage
-from src.data.aster_client import AsterClient
+from src.data.exchange_factory import ExchangeFactory
 from src.data.coinapi_client import CoinAPIClient
 from src.data.fred_client import FREDClient
 
@@ -68,11 +68,11 @@ class OpusStrategist:
         context = {}
 
         try:
-            async with AsterClient() as aster:
+            async with ExchangeFactory.create_exchange() as exchange:
                 # Get multiple timeframes for trend analysis
-                candles_1h = await aster.get_klines("BTCUSDT", "1h", limit=168)  # 7 days
-                candles_4h = await aster.get_klines("BTCUSDT", "4h", limit=168)  # 28 days
-                candles_1d = await aster.get_klines("BTCUSDT", "1d", limit=90)   # 90 days
+                candles_1h = await exchange.get_klines("BTCUSDT", "1h", limit=168)  # 7 days
+                candles_4h = await exchange.get_klines("BTCUSDT", "4h", limit=168)  # 28 days
+                candles_1d = await exchange.get_klines("BTCUSDT", "1d", limit=90)   # 90 days
 
                 if candles_1h:
                     context['btc_price_current'] = candles_1h[-1]['close']
@@ -120,14 +120,14 @@ class OpusStrategist:
                         context['atr_14d'] = avg_atr
                         context['atr_percent'] = (avg_atr / candles_1d[-1]['close']) * 100
 
-                # Get funding rate history
-                funding = await aster.get_funding_rate_history("BTCUSDT", limit=24)
+                # Get funding rate
+                funding = await exchange.get_funding_rate("BTCUSDT", limit=24)
                 if funding:
                     context['funding_rate_current'] = funding[0]['fundingRate']
                     context['funding_rate_avg_24h'] = sum(f['fundingRate'] for f in funding) / len(funding)
 
         except Exception as e:
-            logger.error(f"Error gathering Aster context: {e}")
+            logger.error(f"Error gathering exchange context: {e}")
 
         # Get CoinAPI indexes
         try:

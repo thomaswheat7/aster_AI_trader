@@ -19,11 +19,19 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     LOG_LEVEL: str = "INFO"
 
-    # Exchange API
+    # Exchange Selection
+    EXCHANGE_NAME: str = "hyperliquid"  # "aster" or "hyperliquid"
+
+    # Aster DEX Configuration
     ASTER_API_KEY: str = ""
     ASTER_API_SECRET: str = ""
     ASTER_BASE_URL: str = "https://fapi.asterdex.com"
     ASTER_WS_URL: str = "wss://fstream.asterdex.com"
+
+    # Hyperliquid Configuration
+    HYPERLIQUID_PRIVATE_KEY: str = ""  # Ethereum private key (0x...)
+    HYPERLIQUID_TESTNET: bool = True   # Use testnet by default
+    HYPERLIQUID_BASE_URL: str = ""     # Optional custom URL
 
     # AI API
     ANTHROPIC_API_KEY: str = ""

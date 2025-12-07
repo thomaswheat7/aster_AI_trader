@@ -16,7 +16,7 @@ from src.context import (
     AIModel, EscalationType
 )
 from src.data.market_storage import MarketDataStorage
-from src.data.aster_client import AsterClient
+from src.data.exchange_factory import ExchangeFactory
 from src.data.coinapi_client import CoinAPIClient
 
 logger = structlog.get_logger()
@@ -70,9 +70,9 @@ class SonnetTactician:
         context = {}
 
         try:
-            async with AsterClient() as aster:
+            async with ExchangeFactory.create_exchange() as exchange:
                 # Get recent candles for trend analysis
-                candles_1h = await aster.get_klines(
+                candles_1h = await exchange.get_klines(
                     symbol="BTCUSDT",
                     interval="1h",
                     limit=24
@@ -93,7 +93,7 @@ class SonnetTactician:
                     context['price_range_6h'] = price_range
 
                 # Get funding rate
-                funding = await aster.get_funding_rate_history(
+                funding = await exchange.get_funding_rate(
                     symbol="BTCUSDT",
                     limit=1
                 )
@@ -102,7 +102,7 @@ class SonnetTactician:
                     context['funding_rate'] = funding[0]['fundingRate']
 
         except Exception as e:
-            logger.error(f"Error gathering Aster context: {e}")
+            logger.error(f"Error gathering exchange context: {e}")
 
         # Get CoinAPI indexes
         try:

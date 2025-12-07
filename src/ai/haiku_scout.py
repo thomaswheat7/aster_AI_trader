@@ -18,7 +18,7 @@ import structlog
 from config.settings import settings
 from src.context import ContextBridge, Urgency, HaikuNewsClassification
 from src.data.market_storage import MarketDataStorage
-from src.data.aster_client import AsterClient
+from src.data.exchange_factory import ExchangeFactory
 from src.data.coinapi_client import CoinAPIClient
 from src.data.fred_client import FREDClient
 from src.data.rss_client import RSSClient
@@ -96,9 +96,9 @@ class HaikuScout:
         anomalies = []
 
         try:
-            async with AsterClient() as aster:
+            async with ExchangeFactory.create_exchange() as exchange:
                 # Get recent BTCUSDT candles (5m timeframe)
-                candles_5m = await aster.get_klines(
+                candles_5m = await exchange.get_klines(
                     symbol="BTCUSDT",
                     interval="5m",
                     limit=20
@@ -153,7 +153,7 @@ class HaikuScout:
                             })
 
                 # Check funding rate
-                funding_history = await aster.get_funding_rate_history(
+                funding_history = await exchange.get_funding_rate(
                     symbol="BTCUSDT",
                     limit=1
                 )
@@ -178,7 +178,7 @@ class HaikuScout:
                 anomalies.append({
                     'type': AnomalyType.API_ERROR,
                     'severity': 'HIGH',
-                    'details': f"Aster DEX API errors: {self.api_error_count} consecutive failures",
+                    'details': f"Exchange API errors: {self.api_error_count} consecutive failures",
                     'value': self.api_error_count,
                     'threshold': self.THRESHOLDS['api_error_threshold']
                 })
