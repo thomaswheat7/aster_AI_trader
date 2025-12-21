@@ -1,0 +1,31 @@
+{
+  "default": {
+    "price_spike_pct": 3.0,
+    "volume_spike_multiplier": 2.0,
+    "funding_rate_stddev": 2.0,
+    "funding_lookback_days": 7,
+    "whale_trade_usd": 500000
+  },
+  "per_symbol": {
+    "BTC": {
+      "price_spike_pct": 2.0,
+      "whale_trade_usd": 1000000
+    },
+    "ETH": {
+      "price_spike_pct": 2.5,
+      "whale_trade_usd": 750000
+    },
+    "SOL": {
+      "price_spike_pct": 3.5,
+      "whale_trade_usd": 300000
+    },
+    "HYPE": {
+      "price_spike_pct": 5.0,
+      "whale_trade_usd": 100000
+    },
+    "ZEC": {
+      "price_spike_pct": 4.0,
+      "whale_trade_usd": 200000
+    }
+  }
+}

@@ -22,6 +22,7 @@ from src.data.exchange_factory import ExchangeFactory
 from src.data.coinapi_client import CoinAPIClient
 from src.data.fred_client import FREDClient
 from src.data.rss_client import RSSClient
+from src.data.anomaly_detector import AnomalyDetector
 
 logger = structlog.get_logger()
 
@@ -62,7 +63,8 @@ class HaikuScout:
         self,
         anthropic_api_key: Optional[str] = None,
         context_bridge: Optional[ContextBridge] = None,
-        market_storage: Optional[MarketDataStorage] = None
+        market_storage: Optional[MarketDataStorage] = None,
+        anomaly_detector: Optional[AnomalyDetector] = None
     ):
         """
         Initialize Haiku Scout.
@@ -71,12 +73,26 @@ class HaikuScout:
             anthropic_api_key: Anthropic API key
             context_bridge: Context bridge instance
             market_storage: Market storage instance
+            anomaly_detector: Anomaly detector instance
         """
         self.api_key = anthropic_api_key or settings.ANTHROPIC_API_KEY
         self.client = anthropic.Anthropic(api_key=self.api_key)
 
         self.bridge = context_bridge or ContextBridge()
         self.storage = market_storage or MarketDataStorage()
+
+        # Initialize anomaly detector with database config from settings
+        if anomaly_detector is None:
+            db_config = {
+                'host': settings.DB_HOST,
+                'port': settings.DB_PORT,
+                'user': settings.DB_USER,
+                'password': settings.DB_PASSWORD,
+                'database': settings.DB_NAME
+            }
+            self.anomaly_detector = AnomalyDetector(db_config)
+        else:
+            self.anomaly_detector = anomaly_detector
 
         self.api_error_count = 0
 
@@ -88,97 +104,45 @@ class HaikuScout:
 
     async def detect_market_anomalies(self) -> List[Dict[str, Any]]:
         """
-        Detect market anomalies using deterministic thresholds.
+        Detect market anomalies using AnomalyDetector.
+
+        Uses pre-calculated statistical anomalies instead of fetching all data.
+        This keeps context small and reduces API calls.
 
         Returns:
-            List of detected anomalies
+            List of detected anomalies in Haiku Scout format
         """
         anomalies = []
 
         try:
-            async with ExchangeFactory.create_exchange() as exchange:
-                # Get recent BTCUSDT candles (5m timeframe)
-                candles_5m = await exchange.get_klines(
-                    symbol="BTCUSDT",
-                    interval="5m",
-                    limit=20
-                )
+            # Get unanalyzed anomalies from database (detected by AnomalyDetector)
+            detected_anomalies = await self.anomaly_detector.get_unanalyzed_anomalies(limit=20)
 
-                if candles_5m and len(candles_5m) >= 2:
-                    # Check price spike (5 minutes)
-                    latest = candles_5m[-1]
-                    previous = candles_5m[-2]
+            # Convert to Haiku Scout format
+            for anomaly in detected_anomalies:
+                anomaly_type = self._map_anomaly_type(anomaly['type'])
 
-                    price_change = (latest['close'] - previous['close']) / previous['close']
+                anomalies.append({
+                    'id': anomaly['id'],  # Store ID for marking as analyzed later
+                    'type': anomaly_type,
+                    'severity': anomaly['severity'],
+                    'details': self._format_anomaly_details(anomaly),
+                    'symbol': anomaly['symbol'],
+                    'timestamp': anomaly['timestamp'],
+                    'raw_details': anomaly['details']
+                })
 
-                    if abs(price_change) > self.THRESHOLDS['price_spike_5m']:
-                        anomalies.append({
-                            'type': AnomalyType.PRICE_SPIKE,
-                            'severity': 'HIGH' if abs(price_change) > 0.03 else 'MEDIUM',
-                            'details': f"BTC price moved {price_change * 100:.2f}% in 5 minutes",
-                            'value': price_change,
-                            'threshold': self.THRESHOLDS['price_spike_5m']
-                        })
-
-                # Check 15-minute price movement
-                if len(candles_5m) >= 4:
-                    price_15m_ago = candles_5m[-4]['close']
-                    price_now = candles_5m[-1]['close']
-                    price_change_15m = (price_now - price_15m_ago) / price_15m_ago
-
-                    if abs(price_change_15m) > self.THRESHOLDS['price_spike_15m']:
-                        anomalies.append({
-                            'type': AnomalyType.PRICE_SPIKE,
-                            'severity': 'HIGH',
-                            'details': f"BTC price moved {price_change_15m * 100:.2f}% in 15 minutes",
-                            'value': price_change_15m,
-                            'threshold': self.THRESHOLDS['price_spike_15m']
-                        })
-
-                # Check volume surge
-                if len(candles_5m) >= 20:
-                    recent_volume = candles_5m[-1]['volume']
-                    avg_volume = sum(c['volume'] for c in candles_5m[-20:-1]) / 19
-
-                    if avg_volume > 0:
-                        volume_ratio = recent_volume / avg_volume
-
-                        if volume_ratio > self.THRESHOLDS['volume_multiplier']:
-                            anomalies.append({
-                                'type': AnomalyType.VOLUME_SURGE,
-                                'severity': 'MEDIUM',
-                                'details': f"Volume is {volume_ratio:.1f}x the 20-period average",
-                                'value': volume_ratio,
-                                'threshold': self.THRESHOLDS['volume_multiplier']
-                            })
-
-                # Check funding rate
-                funding_history = await exchange.get_funding_rate(
-                    symbol="BTCUSDT",
-                    limit=1
-                )
-
-                if funding_history:
-                    funding_rate = funding_history[0]['fundingRate']
-
-                    if abs(funding_rate) > self.THRESHOLDS['funding_rate_abs']:
-                        anomalies.append({
-                            'type': AnomalyType.FUNDING_EXTREME,
-                            'severity': 'HIGH' if abs(funding_rate) > 0.001 else 'MEDIUM',
-                            'details': f"Funding rate at {funding_rate * 100:.4f}% (extreme)",
-                            'value': funding_rate,
-                            'threshold': self.THRESHOLDS['funding_rate_abs']
-                        })
+            logger.info(f"Retrieved {len(anomalies)} unanalyzed market anomalies")
 
         except Exception as e:
-            logger.error(f"Error detecting market anomalies: {e}")
+            logger.error(f"Error retrieving market anomalies: {e}", exc_info=True)
             self.api_error_count += 1
 
             if self.api_error_count >= self.THRESHOLDS['api_error_threshold']:
                 anomalies.append({
                     'type': AnomalyType.API_ERROR,
                     'severity': 'HIGH',
-                    'details': f"Exchange API errors: {self.api_error_count} consecutive failures",
+                    'details': f"Anomaly detector errors: {self.api_error_count} consecutive failures",
                     'value': self.api_error_count,
                     'threshold': self.THRESHOLDS['api_error_threshold']
                 })
@@ -186,36 +150,46 @@ class HaikuScout:
             # Reset error count on success
             self.api_error_count = 0
 
-        # Check CAPIVIX volatility spike
-        try:
-            async with CoinAPIClient() as coinapi:
-                indexes = await coinapi.get_all_btc_indexes(use_cache=False)
-                current_capivix = indexes.get('CAPIVIX')
-
-                if current_capivix:
-                    # Get previous CAPIVIX from database
-                    recent_indexes = self.storage.get_coinapi_indexes(
-                        index_name='CAPIVIX',
-                        limit=2
-                    )
-
-                    if len(recent_indexes) >= 2:
-                        previous_capivix = recent_indexes[1]['value']
-                        capivix_change = (current_capivix - previous_capivix) / previous_capivix
-
-                        if capivix_change > self.THRESHOLDS['capivix_increase']:
-                            anomalies.append({
-                                'type': AnomalyType.VOLATILITY_SPIKE,
-                                'severity': 'HIGH',
-                                'details': f"CAPIVIX jumped {capivix_change * 100:.1f}% (from {previous_capivix:.1f} to {current_capivix:.1f})",
-                                'value': capivix_change,
-                                'threshold': self.THRESHOLDS['capivix_increase']
-                            })
-
-        except Exception as e:
-            logger.error(f"Error checking CAPIVIX: {e}")
-
         return anomalies
+
+    def _map_anomaly_type(self, detector_type: str) -> str:
+        """Map AnomalyDetector types to Haiku Scout AnomalyType constants."""
+        mapping = {
+            'PRICE_SPIKE': AnomalyType.PRICE_SPIKE,
+            'VOLUME_SPIKE': AnomalyType.VOLUME_SURGE,
+            'FUNDING_EXTREME': AnomalyType.FUNDING_EXTREME,
+            'WHALE_TRADE': 'whale_trade'  # New type
+        }
+        return mapping.get(detector_type, detector_type.lower())
+
+    def _format_anomaly_details(self, anomaly: Dict[str, Any]) -> str:
+        """Format anomaly details for human-readable logging and AI analysis."""
+        symbol = anomaly['symbol']
+        details = anomaly['details']
+        anomaly_type = anomaly['type']
+
+        if anomaly_type == 'PRICE_SPIKE':
+            direction = details.get('direction', 'UNKNOWN')
+            pct_change = details.get('pct_change', 0)
+            return f"{symbol} price {direction} {abs(pct_change):.2f}% in 5 minutes"
+
+        elif anomaly_type == 'VOLUME_SPIKE':
+            volume_ratio = details.get('volume_ratio', 0)
+            return f"{symbol} volume spike: {volume_ratio:.1f}x average"
+
+        elif anomaly_type == 'FUNDING_EXTREME':
+            funding_rate = details.get('funding_rate', 0)
+            z_score = details.get('z_score', 0)
+            direction = details.get('direction', 'UNKNOWN')
+            return f"{symbol} funding rate extreme: {funding_rate:.4f}% ({direction}, {z_score:.1f}σ)"
+
+        elif anomaly_type == 'WHALE_TRADE':
+            side = details.get('side', 'UNKNOWN')
+            usd_value = details.get('usd_value', 0)
+            return f"{symbol} whale {side}: ${usd_value:,.0f}"
+
+        else:
+            return f"{symbol} {anomaly_type}: {details}"
 
     async def check_economic_calendar(self) -> Optional[Dict[str, Any]]:
         """
@@ -413,6 +387,11 @@ Respond with the JSON object only:"""
         should_escalate = len(all_anomalies) > 0
         escalation_reasons = [a['details'] for a in all_anomalies]
 
+        # If we have anomalies, get AI assessment
+        ai_assessment = None
+        if all_anomalies:
+            ai_assessment = await self._analyze_anomalies_with_ai(all_anomalies)
+
         # Log to daily activity (if escalating)
         if should_escalate:
             for anomaly in all_anomalies:
@@ -422,6 +401,15 @@ Respond with the JSON object only:"""
                     escalated=True
                 )
 
+        # Mark market anomalies as analyzed in database
+        market_anomaly_ids = [a['id'] for a in market_anomalies if 'id' in a]
+        if market_anomaly_ids:
+            await self.anomaly_detector.mark_analyzed(
+                anomaly_ids=market_anomaly_ids,
+                ai_assessment=ai_assessment,
+                escalated=should_escalate
+            )
+
         result = {
             'timestamp': datetime.utcnow(),
             'anomalies': all_anomalies,
@@ -429,7 +417,8 @@ Respond with the JSON object only:"""
             'escalation_reasons': escalation_reasons,
             'market_anomalies_count': len(market_anomalies),
             'news_escalations_count': len(news_escalations),
-            'economic_event': economic_event is not None
+            'economic_event': economic_event is not None,
+            'ai_assessment': ai_assessment
         }
 
         logger.info(
@@ -439,3 +428,67 @@ Respond with the JSON object only:"""
         )
 
         return result
+
+    async def _analyze_anomalies_with_ai(self, anomalies: List[Dict[str, Any]]) -> Optional[str]:
+        """
+        Use Claude Haiku to analyze detected anomalies and provide assessment.
+
+        Only sends anomaly summaries to AI (not raw data), keeping context small.
+
+        Args:
+            anomalies: List of detected anomalies
+
+        Returns:
+            AI's text assessment of the anomalies
+        """
+        if not anomalies:
+            return None
+
+        # Build compact prompt with only detected anomalies
+        prompt = "You are monitoring crypto markets. Analyze these detected anomalies:\n\n"
+
+        market_anomalies = [a for a in anomalies if a.get('type') not in [
+            AnomalyType.NEWS_BREAKING,
+            AnomalyType.NEWS_HIGH_URGENCY
+        ]]
+
+        if market_anomalies:
+            prompt += "## Market Anomalies\n"
+            for anomaly in market_anomalies:
+                prompt += f"- [{anomaly['severity']}] {anomaly['details']}\n"
+
+        news_anomalies = [a for a in anomalies if a.get('type') in [
+            AnomalyType.NEWS_BREAKING,
+            AnomalyType.NEWS_HIGH_URGENCY
+        ]]
+
+        if news_anomalies:
+            prompt += "\n## News Events\n"
+            for anomaly in news_anomalies:
+                prompt += f"- {anomaly['details']}\n"
+
+        prompt += "\n## Your Task\n"
+        prompt += "Provide a brief assessment (2-3 sentences):\n"
+        prompt += "1. Are these anomalies significant or likely noise?\n"
+        prompt += "2. Do they indicate a coordinated market move?\n"
+        prompt += "3. Should Sonnet Tactician review this immediately?\n"
+
+        try:
+            response = self.client.messages.create(
+                model="claude-3-5-haiku-20241022",
+                max_tokens=300,
+                temperature=0.0,
+                messages=[
+                    {"role": "user", "content": prompt}
+                ]
+            )
+
+            assessment = response.content[0].text.strip()
+
+            logger.info("AI anomaly assessment received", assessment_length=len(assessment))
+
+            return assessment
+
+        except Exception as e:
+            logger.error(f"Error getting AI anomaly assessment: {e}", exc_info=True)
+            return None
