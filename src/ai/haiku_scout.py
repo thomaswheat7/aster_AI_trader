@@ -299,7 +299,7 @@ Respond with the JSON object only:"""
 
     async def scan_and_classify_news(self) -> List[Dict[str, Any]]:
         """
-        Fetch latest news and classify with Haiku.
+        Query pre-classified news from database (classified by RSS collector).
 
         Returns:
             List of news escalations (if any)
@@ -307,57 +307,94 @@ Respond with the JSON object only:"""
         escalations = []
 
         try:
-            # Fetch latest news
-            rss = RSSClient()
-            news_items = await rss.fetch_all_feeds()
+            # Query pre-classified news that hasn't been assessed yet in this cycle
+            # RSS collector already classified with Haiku when fetching
+            if not self.anomaly_detector.pool:
+                await self.anomaly_detector.connect()
 
-            logger.info(f"Fetched {len(news_items)} news items")
+            async with self.anomaly_detector.pool.acquire() as conn:
+                unassessed_news = await conn.fetch(
+                    """
+                    SELECT
+                        id,
+                        news_item_id,
+                        source,
+                        title,
+                        url,
+                        published_at,
+                        sentiment_score,
+                        relevance_score,
+                        urgency,
+                        affected_assets,
+                        one_line_summary,
+                        escalated,
+                        escalation_reason
+                    FROM sentiment.news_events
+                    WHERE analyzed_by_haiku = FALSE
+                        AND sentiment_score IS NOT NULL
+                        AND published_at > NOW() - INTERVAL '24 hours'
+                    ORDER BY published_at DESC
+                    LIMIT 20
+                    """
+                )
 
-            # Classify each news item
-            for item in news_items:
-                classification = await self.classify_news_item(item)
+            logger.info(f"Retrieved {len(unassessed_news)} pre-classified news items")
 
-                if classification:
-                    # Store in database
-                    self.storage.store_news_event(
-                        news_item_id=item.get('id', hash(item['url'])),
-                        source=item['source'],
-                        title=item['title'],
-                        url=item['url'],
-                        published_at=item['published_at'],
-                        sentiment_score=classification.sentiment,
-                        relevance_score=classification.relevance,
-                        urgency=classification.urgency.value,
-                        affected_assets=classification.assets,
-                        one_line_summary=classification.one_line_summary,
-                        escalated=classification.escalate,
-                        escalation_reason=classification.escalation_reason,
-                        escalation_model="haiku"
+            # Process pre-classified news
+            news_ids_to_mark = []
+
+            for news in unassessed_news:
+                news_ids_to_mark.append(news['id'])
+
+                # Check if news should be escalated
+                should_escalate = news['escalated']
+                sentiment = float(news['sentiment_score']) if news['sentiment_score'] else 0.0
+                relevance = float(news['relevance_score']) if news['relevance_score'] else 0.0
+                urgency = news['urgency'] or 'LOW'
+
+                # Add to escalations if:
+                # 1. Explicitly marked for escalation by RSS collector
+                # 2. Strongly negative sentiment with high relevance
+                if should_escalate:
+                    escalations.append({
+                        'id': news['id'],
+                        'type': AnomalyType.NEWS_BREAKING if urgency == 'BREAKING' else AnomalyType.NEWS_HIGH_URGENCY,
+                        'severity': 'HIGH' if urgency == 'BREAKING' else 'MEDIUM',
+                        'details': f"{urgency}: {news['title'][:100]}",
+                        'news_item_id': news['news_item_id'],
+                        'sentiment': sentiment,
+                        'relevance': relevance,
+                        'summary': news['one_line_summary']
+                    })
+
+                elif sentiment < self.THRESHOLDS['news_sentiment_negative'] and relevance > 0.5:
+                    escalations.append({
+                        'id': news['id'],
+                        'type': AnomalyType.NEWS_HIGH_URGENCY,
+                        'severity': 'MEDIUM',
+                        'details': f"Strongly negative news: {news['title'][:100]}",
+                        'news_item_id': news['news_item_id'],
+                        'sentiment': sentiment,
+                        'relevance': relevance,
+                        'summary': news['one_line_summary']
+                    })
+
+            # Mark news as assessed by Haiku Scout
+            if news_ids_to_mark:
+                async with self.anomaly_detector.pool.acquire() as conn:
+                    await conn.execute(
+                        """
+                        UPDATE sentiment.news_events
+                        SET analyzed_by_haiku = TRUE
+                        WHERE id = ANY($1::int[])
+                        """,
+                        news_ids_to_mark
                     )
 
-                    # Add to escalations if needed
-                    if classification.escalate:
-                        escalations.append({
-                            'type': AnomalyType.NEWS_BREAKING if classification.urgency == Urgency.BREAKING else AnomalyType.NEWS_HIGH_URGENCY,
-                            'severity': 'HIGH' if classification.urgency == Urgency.BREAKING else 'MEDIUM',
-                            'details': f"{classification.urgency.value}: {item['title'][:100]}",
-                            'news_item': item,
-                            'classification': classification
-                        })
-
-                    # Check for strongly negative sentiment
-                    elif (classification.sentiment < self.THRESHOLDS['news_sentiment_negative'] and
-                          classification.relevance > 0.5):
-                        escalations.append({
-                            'type': AnomalyType.NEWS_HIGH_URGENCY,
-                            'severity': 'MEDIUM',
-                            'details': f"Strongly negative news: {item['title'][:100]}",
-                            'news_item': item,
-                            'classification': classification
-                        })
+                logger.info(f"Marked {len(news_ids_to_mark)} news items as assessed")
 
         except Exception as e:
-            logger.error(f"Error scanning news: {e}")
+            logger.error(f"Error scanning pre-classified news: {e}", exc_info=True)
 
         return escalations
 
