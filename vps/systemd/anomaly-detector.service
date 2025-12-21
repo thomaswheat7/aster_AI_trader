@@ -1,0 +1,31 @@
+[Unit]
+Description=Crypto Bot Anomaly Detector
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/crypto_bot
+Environment="PATH=/opt/crypto_bot/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+Environment="PYTHONUNBUFFERED=1"
+
+ExecStart=/opt/crypto_bot/venv/bin/python3 /opt/crypto_bot/vps/collectors/anomaly_detector_standalone.py
+
+# Restart policy
+Restart=always
+RestartSec=10
+
+# Resource limits
+MemoryMax=150M
+MemoryHigh=120M
+CPUQuota=50%
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=anomaly-detector
+
+[Install]
+WantedBy=multi-user.target
